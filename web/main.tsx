@@ -389,6 +389,30 @@ function App() {
                   </div>
                 </section>
               </div>
+              {state.syncFailedAt && (
+                <p role="status" className="sync-warning">
+                  {date(state.syncFailedAt)} 同步失败。上次的 Codex 读数只供参考，服务会自动重试。
+                </p>
+              )}
+              {state.accountHistory.length > 0 && (
+                <details className="account-history">
+                  <summary>已观测的 Codex 账号 · {state.accountHistory.length}</summary>
+                  <p>各账号单独计算，只更新当前登录的账号。历史读数不参与调度。</p>
+                  {state.accountHistory.map((account) => (
+                    <div key={account.label + account.observedAt}>
+                      <strong>
+                        {account.current ? '当前' : '历史'} · {account.label} ·{' '}
+                        {account.plan ?? '未知套餐'}
+                      </strong>
+                      <span>最低剩余 {number(account.remaining)}%</span>
+                      <small>
+                        {date(account.observedAt)}
+                        {account.fresh ? '' : ' · 需重新同步'}
+                      </small>
+                    </div>
+                  ))}
+                </details>
+              )}
               <div className="window-row">
                 {state.quota?.windows.map((w) => (
                   <div className="window-meter" key={w.id}>
@@ -399,7 +423,7 @@ function App() {
                     <div className="thin-track">
                       <i style={{ width: `${100 - w.usedPercent}%` }} />
                     </div>
-                    <small>{countdown(w.resetsAt)}后恢复</small>
+                    <small>窗口到期 · {countdown(w.resetsAt)}</small>
                   </div>
                 )) ?? <p className="empty-inline">录入额度，或连接 Codex 开始规划。</p>}
               </div>

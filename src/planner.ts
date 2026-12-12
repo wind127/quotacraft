@@ -207,7 +207,7 @@ export function burnRate(history: QuotaSnapshot[], now: number) {
         q.accountKey === current.accountKey &&
         q.plan === current.plan &&
         now - Date.parse(q.observedAt) <= 6 * 3600_000 &&
-        q.windows.some((x) => x.id === w.id && x.resetsAt === w.resetsAt),
+        q.windows.some((x) => x.id === w.id),
     );
     // Start a new segment after any restoration; never average across a reset.
     let start = compatible.length - 1;
@@ -215,6 +215,8 @@ export function burnRate(history: QuotaSnapshot[], now: number) {
       const previous = compatible[start - 1].windows.find((x) => x.id === w.id)!;
       const next = compatible[start].windows.find((x) => x.id === w.id)!;
       if (
+        previous.windowMinutes !== w.windowMinutes ||
+        previous.resetsAt !== w.resetsAt ||
         next.usedPercent < previous.usedPercent ||
         Date.parse(compatible[start].observedAt) - Date.parse(compatible[start - 1].observedAt) >
           30 * 60_000

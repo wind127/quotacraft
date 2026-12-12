@@ -53,6 +53,19 @@ function child() {
   return p;
 }
 describe('managed execution boundaries', () => {
+  it('pauses a running task when the observed account changes', async () => {
+    const { runner, task, service, store } = setup();
+    const processStub = child();
+    vi.spyOn(codex, 'launch').mockReturnValue(processStub);
+    const stop = vi.spyOn(codex, 'terminate').mockImplementation(() => {
+      processStub.emit('exit', null);
+    });
+    await runner.start(task.id);
+    service.saveQuota({ ...store.quota()!, id: 'new', accountKey: 'another' });
+    await runner.tick();
+    expect(stop).toHaveBeenCalledOnce();
+    expect(store.get<any>('task', task.id).status).toBe('paused');
+  });
   it('blocks acceptance while a managed process still owns the task', async () => {
     const { runner, task, service } = setup();
     const p = child();
