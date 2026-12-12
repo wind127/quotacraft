@@ -207,10 +207,19 @@ export function burnRate(history: QuotaSnapshot[], now: number) {
         q.accountKey === current.accountKey &&
         q.plan === current.plan &&
         now - Date.parse(q.observedAt) <= 6 * 3600_000 &&
-        q.windows.some((x) => x.id === w.id),
+        Date.parse(q.observedAt) <= Math.min(now, Date.parse(current.observedAt)) &&
+        q.windows.some(
+          (x) =>
+            x.id === w.id &&
+            Number.isFinite(x.usedPercent) &&
+            x.usedPercent >= 0 &&
+            x.usedPercent <= 100,
+        ),
     );
     // A refresh retry can return the same instant twice. Keep its latest reading.
-    const unique = [...new Map(compatible.map((q) => [Date.parse(q.observedAt), q])).values()];
+    const unique = [...new Map(compatible.map((q) => [Date.parse(q.observedAt), q])).values()].sort(
+      (a, b) => Date.parse(a.observedAt) - Date.parse(b.observedAt),
+    );
     // Start a new segment after any restoration; never average across a reset.
     let start = unique.length - 1;
     while (start > 0) {
@@ -234,14 +243,26 @@ export function burnRate(history: QuotaSnapshot[], now: number) {
     const change = first
       ? w.usedPercent - first.windows.find((x) => x.id === w.id)!.usedPercent
       : 0;
-    const rate = samples.length >= 3 && hours >= 1 / 6 && change > 0 ? change / hours : null;
+    const valid = samples.at(-1) === current && (!w.resetsAt || Date.parse(w.resetsAt) > now);
+    const rate =
+      valid && samples.length >= 3 && hours >= 1 / 6 && change > 0 ? change / hours : null;
+    const basis = !valid
+      ? '读数无效或窗口已重置'
+      : samples.length < 3 || hours < 1 / 6
+        ? '至少需要 3 次连续读数，覆盖 10 分钟'
+        : change <= 0
+          ? '尚未观察到消耗'
+          : '按连续样本的净消耗估计';
     const hoursLeft = w.resetsAt ? Math.max(0, (Date.parse(w.resetsAt) - now) / 3600_000) : null;
     return {
       id: w.id,
       name: w.name,
+      basis,
+      spanMinutes: samples.length && valid ? Math.round(hours * 60) : 0,
       perHour: rate,
       minutesToEmpty: rate ? ((100 - w.usedPercent) / rate) * 60 : null,
-      sustainablePerHour: hoursLeft && hoursLeft > 0 ? (100 - w.usedPercent) / hoursLeft : null,
+      sustainablePerHour:
+        valid && hoursLeft && hoursLeft > 0 ? (100 - w.usedPercent) / hoursLeft : null,
       samples: samples.length,
     };
   });

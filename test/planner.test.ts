@@ -201,6 +201,14 @@ describe('quota ingestion and trend boundaries', () => {
       observedAt: iso((i - 2) * 5 * 60_000),
     }));
     expect(burnRate(samples, now)[0].perHour).toBe(24);
+    expect(burnRate([samples[1], samples[0], samples[2]], now)[0]).toMatchObject({
+      perHour: 24,
+      spanMinutes: 10,
+      samples: 3,
+    });
+    expect(
+      burnRate([samples[0], samples[1], { ...quota(101), observedAt: iso(0) }], now)[0].perHour,
+    ).toBeNull();
     samples.push({ ...quota(1), observedAt: iso(60_000) });
     expect(burnRate(samples, now)[0].perHour).toBeNull();
   });
