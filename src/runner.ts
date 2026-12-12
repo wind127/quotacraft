@@ -7,6 +7,8 @@ import type { Task } from './domain.js';
 
 export class Runner {
   private active: {
+    accountKey: string;
+    plan: string | null;
     taskId: string;
     process: ChildProcessWithoutNullStreams;
     progress: string;
@@ -103,6 +105,8 @@ export class Runner {
       throw error;
     }
     const active = {
+      accountKey: q.accountKey,
+      plan: q.plan,
       taskId,
       process: child,
       progress: '',
@@ -216,12 +220,15 @@ export class Runner {
         const task = this.service.store.get<Task>('task', this.active.taskId)!;
         if (
           !q ||
+          q.source !== 'codex' ||
+          q.accountKey !== this.active.accountKey ||
+          q.plan !== this.active.plan ||
           !this.service.snapshot().plan.fresh ||
           Math.min(...q.windows.map((w) => 100 - w.usedPercent)) <= p.reservePercent ||
           Date.now() - this.active.started > Math.min(180, task.minutes * 3) * 60_000
         ) {
           if (!this.active.stopping)
-            this.pause(this.active.taskId, '额度预留线、过期数据或运行时间上限触发暂停');
+            this.pause(this.active.taskId, '账号、套餐、可用额度或运行时限发生变化，请核对后恢复');
         }
       } else if (p.autoRun && this.service.executionEnabled && !this.service.demo) {
         const next = this.service.snapshot().plan.decisions.find((d) => d.action === 'ready');

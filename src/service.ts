@@ -12,18 +12,41 @@ import { makePlan, burnRate, forecast, isFresh } from './planner.js';
 import { readQuota } from './codex.js';
 import { readCommunityForecast, readTibo, signalKey } from './signals.js';
 
+function accountId(q: QuotaSnapshot) {
+  return JSON.stringify([q.source, q.accountKey, q.plan]);
+}
+
 export class Service {
+  private pendingRead?: Promise<QuotaSnapshot>;
   constructor(
     readonly store: Store,
     readonly demo = false,
     readonly executionEnabled = false,
   ) {}
   snapshot(now = Date.now()) {
-    const quota = this.store.quota(),
+    const history = this.store.snapshots(),
+      quota = history.at(-1) ?? null,
       policy = this.store.policy(),
       tasks = this.store.tasks(),
       signals = this.store.signals();
     const completed = tasks.filter((t) => t.status === 'done');
+    const syncFailedAt = this.store.get<string>('settings', 'syncFailedAt');
+    const blocked = syncFailedAt && quota?.source === 'codex';
+    const accounts = new Map<string, QuotaSnapshot>();
+    for (const sample of history) {
+      if (sample.source === 'codex') accounts.set(sample.accountKey, sample);
+    }
+    const accountHistory = [...accounts.values()]
+      .reverse()
+      .sort((left, right) => Date.parse(right.observedAt) - Date.parse(left.observedAt))
+      .map((sample) => ({
+        label: sample.accountKey.slice(0, 8),
+        plan: sample.plan,
+        current: sample === quota,
+        remaining: Math.min(...sample.windows.map((window) => 100 - window.usedPercent)),
+        observedAt: sample.observedAt,
+        fresh: isFresh(sample, policy, now) && !(sample === quota && blocked),
+      }));
     return {
       demo: this.demo,
       executionEnabled: this.executionEnabled && !this.demo,
@@ -31,8 +54,10 @@ export class Service {
       policy,
       tasks,
       signals: [...signals].reverse(),
-      plan: makePlan(tasks, quota, policy, signals, now),
-      burn: burnRate(this.store.snapshots().slice(-500), now),
+      accountHistory,
+      syncFailedAt,
+      plan: makePlan(tasks, blocked ? null : quota, policy, signals, now),
+      burn: blocked || !isFresh(quota, policy, now) ? [] : burnRate(history.slice(-500), now),
       forecast: forecast(signals, now),
       externalForecast: this.store.get<any>('settings', 'externalForecast'),
       notices: this.store.notices(),
@@ -57,7 +82,24 @@ export class Service {
     };
   }
   saveQuota(q: QuotaSnapshot) {
-    const previous = this.store.quota();
+    this.store.db.exec('BEGIN IMMEDIATE');
+    try {
+      const history = this.store.snapshots();
+      const latest = history.at(-1);
+      if (latest && Date.parse(q.observedAt) < Date.parse(latest.observedAt)) {
+        throw new Error('读数早于已保存的额度，请重新同步');
+      }
+      const previous = history.reverse().find((sample) => accountId(sample) === accountId(q));
+      this.recordQuota(q, previous);
+      if (q.source === 'codex') this.store.remove('settings', 'syncFailedAt');
+      this.store.db.exec('COMMIT');
+      return q;
+    } catch (error) {
+      this.store.db.exec('ROLLBACK');
+      throw error;
+    }
+  }
+  private recordQuota(q: QuotaSnapshot, previous?: QuotaSnapshot) {
     this.store.put('snapshot', q.id, q, q.observedAt);
     // Bounded local history; signals and task evidence are retained.
     this.store.db
@@ -65,38 +107,49 @@ export class Service {
         "DELETE FROM records WHERE kind='snapshot' AND id NOT IN (SELECT id FROM records WHERE kind='snapshot' ORDER BY at DESC,rowid DESC LIMIT 2000)",
       )
       .run();
+    const reserveAt = 100 - this.store.policy().reservePercent;
     for (const w of q.windows) {
-      if (w.usedPercent >= 100 - this.store.policy().reservePercent)
+      const before = previous?.windows.find((p) => p.id === w.id);
+      // Without a reset time, warn once per crossing rather than once forever.
+      const stillLow =
+        before && before.windowMinutes === w.windowMinutes && before.usedPercent >= reserveAt;
+      if (w.usedPercent >= reserveAt && (w.resetsAt !== null || !stillLow))
         this.store.notice(
-          `reserve:${q.accountKey}:${w.id}:${w.resetsAt}`,
+          `reserve:${accountId(q)}:${w.id}:${w.resetsAt ?? q.id}`,
           'reserve',
           '额度接近预留线',
           `${w.name} 剩余 ${(100 - w.usedPercent).toFixed(1)}%，优先完成当前任务收尾。`,
         );
-      const before = previous?.windows.find((p) => p.id === w.id);
       if (
-        previous &&
-        previous.source === q.source &&
-        previous.accountKey === q.accountKey &&
-        previous.plan === q.plan &&
         before &&
+        before.windowMinutes === w.windowMinutes &&
         before.usedPercent - w.usedPercent >= 10
       ) {
         const scheduled =
           before.resetsAt && Date.parse(before.resetsAt) <= Date.parse(q.observedAt);
         this.store.notice(
-          `restore:${q.accountKey}:${w.id}:${q.observedAt}`,
+          `restore:${accountId(q)}:${w.id}:${w.resetsAt ?? q.observedAt}`,
           'restore',
           scheduled ? '已观察到周期额度恢复' : '本账号额度已恢复',
           `${w.name} 从 ${before.usedPercent.toFixed(1)}% 已用降至 ${w.usedPercent.toFixed(1)}%。${scheduled ? '' : '属于账号观测，不能据此认定全员重置。'}`,
         );
       }
     }
-    return q;
   }
   async refreshQuota() {
     if (this.demo) throw new Error('演示空间不读取真实账号；请启动正常模式');
-    return this.saveQuota(await readQuota());
+    if (!this.pendingRead) {
+      this.pendingRead = readQuota()
+        .then((sample) => this.saveQuota(sample))
+        .catch(() => {
+          this.store.put('settings', 'syncFailedAt', new Date().toISOString());
+          throw new Error('Codex 同步失败，已保留上次读数。请检查登录后重试。');
+        })
+        .finally(() => {
+          this.pendingRead = undefined;
+        });
+    }
+    return this.pendingRead;
   }
   async syncSignals(source: 'x' | 'community') {
     if (this.demo) throw new Error('演示空间不连接外部源');
@@ -175,14 +228,15 @@ export class Service {
   }
   tickNotices(now = Date.now()) {
     const q = this.store.quota();
+    if (q?.source === 'codex' && this.store.get('settings', 'syncFailedAt')) return;
     if (!isFresh(q, this.store.policy(), now)) return;
     for (const w of q!.windows) {
       const minutes = w.resetsAt ? (Date.parse(w.resetsAt) - now) / 60_000 : Infinity;
       if (minutes > 0 && minutes <= 30)
         this.store.notice(
-          `upcoming:${q!.accountKey}:${w.id}:${w.resetsAt}`,
+          `upcoming:${accountId(q!)}:${w.id}:${w.resetsAt}`,
           'upcoming',
-          '额度将在 30 分钟内恢复',
+          '额度窗口将在 30 分钟内到期',
           `${w.name}：${w.resetsAt}。到期后会重新读取，确认实际恢复。`,
         );
     }
