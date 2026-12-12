@@ -591,9 +591,14 @@ function App() {
                         <span>{b.name}</span>
                         <b>{b.perHour === null ? '样本不足' : `${number(b.perHour)} pp / 小时`}</b>
                         <small>
+                          {b.samples} 次 · {b.spanMinutes} 分钟 · {b.basis}
                           {b.minutesToEmpty !== null
-                            ? `照此速度约 ${Math.floor(b.minutesToEmpty / 60)} 小时耗尽`
-                            : '至少需要 3 次连续读数，覆盖 10 分钟'}
+                            ? b.sustainablePerHour !== null &&
+                              b.perHour !== null &&
+                              b.perHour <= b.sustainablePerHour
+                              ? ' · 按此速度可用至重置'
+                              : ' · 约 ' + Math.ceil(b.minutesToEmpty) + ' 分钟耗尽'
+                            : ''}
                         </small>
                       </div>
                     ))
