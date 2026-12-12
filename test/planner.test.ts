@@ -204,6 +204,20 @@ describe('quota ingestion and trend boundaries', () => {
     samples.push({ ...quota(1), observedAt: iso(60_000) });
     expect(burnRate(samples, now)[0].perHour).toBeNull();
   });
+  it('does not gain confidence from retries at the same instant', () => {
+    const readings = [0, 5, 10].map((minute) => ({
+      ...quota(20 + minute),
+      observedAt: iso((minute - 10) * 60_000),
+    }));
+    const expected = burnRate(readings, now);
+    for (const repeats of [1, 2, 8, 50]) {
+      const retried = readings.flatMap((reading) => Array(repeats).fill(reading));
+      expect(burnRate(retried, now)).toEqual(expected);
+      const sparse = retried.filter((row) => row.observedAt !== readings[1].observedAt);
+      expect(burnRate(sparse, now)[0]).toMatchObject({ samples: 2, perHour: null });
+    }
+  });
+
   it('isolates account, plan and reset changes', () => {
     const samples = [0, 1, 2].map((i) => ({
       ...quota(10 + i * 2),

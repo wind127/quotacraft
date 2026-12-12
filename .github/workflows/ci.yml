@@ -19,6 +19,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run check
+      - name: Run offline quality cases
+        run: node --import tsx evals/quality.mjs
   browser:
     runs-on: ubuntu-latest
     steps:
