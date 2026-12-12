@@ -209,22 +209,24 @@ export function burnRate(history: QuotaSnapshot[], now: number) {
         now - Date.parse(q.observedAt) <= 6 * 3600_000 &&
         q.windows.some((x) => x.id === w.id),
     );
+    // A refresh retry can return the same instant twice. Keep its latest reading.
+    const unique = [...new Map(compatible.map((q) => [Date.parse(q.observedAt), q])).values()];
     // Start a new segment after any restoration; never average across a reset.
-    let start = compatible.length - 1;
+    let start = unique.length - 1;
     while (start > 0) {
-      const previous = compatible[start - 1].windows.find((x) => x.id === w.id)!;
-      const next = compatible[start].windows.find((x) => x.id === w.id)!;
+      const previous = unique[start - 1].windows.find((x) => x.id === w.id)!;
+      const next = unique[start].windows.find((x) => x.id === w.id)!;
       if (
         previous.windowMinutes !== w.windowMinutes ||
         previous.resetsAt !== w.resetsAt ||
         next.usedPercent < previous.usedPercent ||
-        Date.parse(compatible[start].observedAt) - Date.parse(compatible[start - 1].observedAt) >
+        Date.parse(unique[start].observedAt) - Date.parse(unique[start - 1].observedAt) >
           30 * 60_000
       )
         break;
       start--;
     }
-    const samples = compatible.slice(start);
+    const samples = unique.slice(start);
     const first = samples[0];
     const hours = first
       ? (Date.parse(current.observedAt) - Date.parse(first.observedAt)) / 3600_000
