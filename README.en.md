@@ -1,22 +1,28 @@
 # QuotaCraft
 
-**Save your quota for work that matters.** A local-first, deadline-aware quota orchestrator for Codex, with a Web dashboard, CLI and stdio MCP server.
+**You have 59% of your Codex quota left. Can you afford a refactor before the release?** QuotaCraft budgets for tests and fixes, then shows which tasks fit before each window resets.
 
-[中文文档](README.md) · [Architecture](docs/ARCHITECTURE.md) · [Forecast model](docs/FORECAST.md) · [Security](SECURITY.md)
+[Run the demo](#run-the-demo) · [Full dashboard](docs/assets/dashboard-desktop.png) · [Mobile view](docs/assets/dashboard-mobile.png) · [中文](README.md)
 
-![Dashboard with explicitly labelled synthetic demo data](docs/assets/dashboard-desktop.png)
+![Three tasks fit within the budget. The 27-point refactor has to wait.](docs/assets/demo-schedule.png)
 
-## Run
+In this example, a 20-point emergency reserve leaves 39 percentage points (pp) to spend. The first three tasks take 27 pp, leaving 12. The refactor needs 27 pp, so it waits. The dashboard is in Chinese and uses synthetic data.
 
-Node.js **22.13+** is required. For real subscription usage, install Codex CLI and sign in with ChatGPT using `codex login`.
+## Run the demo
+
+Use Node.js 22.13 or newer. Demo mode runs in a separate workspace without a Codex account or model calls.
 
 ```bash
+git clone https://github.com/wind127/quotacraft.git
+cd quotacraft
 npm ci
 npm run build
-npm start
+npm run start:demo
 ```
 
-Visit **http://127.0.0.1:4318**. For an isolated offline demonstration, run `npm run start:demo`. The dashboard is currently Chinese; documentation is available in both languages.
+Open [127.0.0.1:4318](http://127.0.0.1:4318). To plan with real usage data, stop the demo, install the Codex CLI, sign in with `codex login` and run `npm start`. Task execution is opt-in.
+
+[Architecture](docs/ARCHITECTURE.md) · [Forecast model](docs/FORECAST.md) · [Security](SECURITY.md)
 
 ## Features
 
