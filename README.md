@@ -1,24 +1,32 @@
-# QuotaCraft
+# QuotaCraft · 给 Codex 留出收尾额度
 
-**把额度留给重要的事。** 本地优先的 Codex 额度调度助手：按照任务重要性、截止时间、成本区间和收尾预算安排工作，在额度恢复后继续推进，并记录真正通过验收的成果。
+**额度还剩 59%，现在能开一个大重构吗？** QuotaCraft 把每项任务的预计用量、测试和修复预算放在一起，按截止时间列出预算够用的任务。
 
-[English](README.en.md) · [架构与接口](docs/ARCHITECTURE.md) · [预测方法](docs/FORECAST.md) · [安全与边界](SECURITY.md) · [v0.1.1](docs/RELEASE.md)
+[运行离线演示](#离线演示) · [完整控制台](docs/assets/dashboard-desktop.png) · [手机视图](docs/assets/dashboard-mobile.png) · [English](README.en.md)
 
-[![CI](https://github.com/wind127/quotacraft/actions/workflows/ci.yml/badge.svg)](https://github.com/wind127/quotacraft/actions/workflows/ci.yml)
+![演示排期中登录修复、集成测试和文档可以开始，导出重构因超出可用预算而暂缓](docs/assets/demo-schedule.png)
 
-![QuotaCraft 演示控制台，所有任务和额度均为合成数据](docs/assets/dashboard-desktop.png)
+**读懂这次排期。** 演示里最紧的窗口还剩 59 个百分点，留出 20 个百分点应急，可安排 39。前三项共用 27，还剩 12。导出重构预计要 27，所以先等下一轮。图中用 `pp` 表示额度百分点，数字均为合成数据。
 
-[离线评测与复跑方法](evals/QUALITY.md)覆盖额度消耗预测，使用合成样例。
+## 离线演示
 
-## 查看消耗速度的依据
+准备 Node.js 22.13 或更新版本。演示空间与真实数据分开保存，不连接账号，不调用模型。
 
-趋势卡会列出有效读数、覆盖分钟和估计依据。最新读数确定账号和窗口，历史样本按时间排序，同一时刻只用最后一条。至少三次连续读数跨十分钟，且有净消耗时才估算速度。未来时间、无效百分比和已重置窗口不会生成耗尽预测。若预计可用至重置，卡片会直接注明。
+```bash
+git clone https://github.com/wind127/quotacraft.git
+cd quotacraft
+npm ci
+npm run build
+npm run start:demo
+```
 
-## 和普通额度监控有什么区别？
+打开 [127.0.0.1:4318](http://127.0.0.1:4318)，在「任务安排」里查看重构暂缓的原因和收尾预留。默认只做规划，执行队列需要显式启用。
+
+## 从计划到验收
 
 - **先保证交付**：必做任务优先，截止时间参与排序；每个任务单独预留测试、修复和收尾预算。
-- **每项安排都有理由**：显示可开始、暂缓、截止风险、预算和模型档位；高质量任务不会因为额度低而偷偷降档。
-- **真正的执行入口**：可显式启用串行 `codex exec` 队列。监测额度预留线、数据有效期和运行时间，保存摘要并暂停自己启动的进程树。
+- **每项安排都有理由**：显示可开始、暂缓、截止风险、预算和模型档位；高质量任务不会因额度低而自动降档。
+- **可选队列**：可显式启用串行 `codex exec` 队列。监测额度预留线、数据有效期和运行时间，保存摘要并暂停自己启动的进程树。
 - **验收之后才计为完成**：进程成功退出进入待验收，由用户确认；保留截止时间和估计误差记录。
 - **重置有证据层级**：正常周期恢复、Tibo 公开信号、赠送重置次数和本账号额度恢复分别记录。概率、预告和账号观测不混为一谈。
 - **Web + CLI + MCP**：使用同一个本地 SQLite 数据库，无需 OpenAI API Key，不读取 `auth.json`，不安装系统后台任务。
@@ -33,25 +41,17 @@
 在后台启动，设置 QUOTACRAFT_ALLOW_EXEC=0；4318 被占用时通过 QUOTACRAFT_PORT 选择空闲端口。确认 /api/health 返回 ok: true，打开 http://127.0.0.1:<端口>，最后报告安装路径、访问地址及停止、再次启动的方法。
 ```
 
-## 快速开始
+## 读取真实额度
 
-需要 **Node.js 22.13+**。真实额度需要已安装的 [Codex CLI](https://learn.chatgpt.com/docs/cli) 并通过 `codex login` 使用 ChatGPT 账号登录。
+在已安装并构建的仓库中，先停止演示服务。安装 [Codex CLI](https://learn.chatgpt.com/docs/cli) 并通过 `codex login` 使用 ChatGPT 账号登录，然后运行 `npm start`。
 
-```bash
-npm ci
-npm run build
-npm start
-```
+打开 [127.0.0.1:4318](http://127.0.0.1:4318)。服务会在启动时和之后每两分钟通过官方 `codex app-server` 读取额度。登录失败时显示原因，保留现有记录，过期数据不会获得执行准入。开发模式使用 `npm run dev` 或 `npm run demo`。
 
-打开 **http://127.0.0.1:4318**。服务会在启动时和之后每两分钟通过官方 `codex app-server` 读取额度。登录失败时显示原因，保留现有记录，过期数据不会获得执行准入。
+## 查看消耗速度的依据
 
-先体验独立的演示空间：
+趋势卡会列出有效读数、覆盖分钟和估计依据。最新读数确定账号和窗口，历史样本按时间排序，同一时刻只用最后一条。至少三次连续读数跨十分钟，且有净消耗时才估算速度。未来时间、无效百分比和已重置窗口不会生成耗尽预测。若预计可用至重置，卡片会直接注明。
 
-```bash
-npm run start:demo
-```
-
-演示包含合成额度、任务和讨论信号，不连接账号、不调用模型；与真实数据分开保存。开发模式使用 `npm run dev` 或 `npm run demo`。
+[预测方法](docs/FORECAST.md) · [离线评测与复跑方法](evals/QUALITY.md) · [架构与接口](docs/ARCHITECTURE.md) · [安全边界](SECURITY.md) · [版本说明](docs/RELEASE.md)
 
 ## 常用流程
 
@@ -110,19 +110,19 @@ node dist/cli.js import-signals examples/signals.json
 
 ## MCP 接入
 
-以 [Codex MCP 配置](https://learn.chatgpt.com/docs/mcp) 为例，将以下内容加入自己的 `config.toml`，替换为实际绝对路径：
+以 [Codex MCP 配置](https://developers.openai.com/codex/mcp/) 为例，将以下内容加入自己的 `config.toml`，替换为实际绝对路径：
 
 ```toml
 [mcp_servers.quotacraft]
 command = "node"
-args = ["F:/Workspace/idea/quotacraft/dist/cli.js", "mcp"]
+args = ["C:/path/to/quotacraft/dist/cli.js", "mcp"]
 ```
 
 可选环境变量应与 Web 控制台使用一致的数据目录：
 
 ```toml
 [mcp_servers.quotacraft.env]
-QUOTACRAFT_DATA_DIR = "F:/Private/quotacraft-data"
+QUOTACRAFT_DATA_DIR = "C:/path/to/quotacraft-data"
 ```
 
 提供 7 个工具：`quota_status`、`task_create`、`task_preflight`、`task_checkpoint`、`task_resume`、`task_complete`、`schedule_plan`。推荐流程：创建任务 → 每个昂贵阶段前 preflight → 根据 `ready/wait` 决定执行 → 保存断点或记录验收。
