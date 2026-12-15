@@ -31,7 +31,7 @@ npm start
 ```
 
 1. Open [the dashboard](http://127.0.0.1:4318). The [health endpoint](http://127.0.0.1:4318/api/health) must show `ok: true` and `demo: false`.
-2. Reuse the CLI session. Check `QUOTACRAFT_CODEX_BIN` if the CLI cannot be found. Only if needed, have the owner run `codex login` locally with their ChatGPT subscription, then refresh. No API key is required.
+2. Reuse the CLI session. Run `codex --version` in the same terminal. If missing, [install the CLI](https://developers.openai.com/codex/cli/) with platform-specific optional dependencies. If needed, set `QUOTACRAFT_CODEX_BIN` to the executable or `bin/codex.js` and restart QuotaCraft. Only if needed, have the owner run `codex login` locally with their ChatGPT subscription, then refresh. No API key is required.
 3. Verify a new reading from `quota.source = codex` with nonempty windows and a fresh timestamp in `/api/state`. Check for sync errors. Stored or manual readings alone do not confirm a live connection.
 4. Share the URL, data folder and restart command. Stop with Ctrl+C and resume with `npm start` in the same environment. The database defaults to `~/.quotacraft/state.sqlite`.
 

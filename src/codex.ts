@@ -5,12 +5,14 @@ import { createHash } from 'node:crypto';
 import { randomUUID } from 'node:crypto';
 import { windowSchema, type QuotaSnapshot, type QuotaWindow } from './domain.js';
 
+export class CliSetupError extends Error {}
+
 export function command(): { file: string; prefix: string[] } {
   const explicit = process.env.QUOTACRAFT_CODEX_BIN;
   if (explicit) {
-    if (!existsSync(explicit)) throw new Error('QUOTACRAFT_CODEX_BIN 路径不存在');
+    if (!existsSync(explicit)) throw new CliSetupError('QUOTACRAFT_CODEX_BIN 路径不存在');
     if (/\.(cmd|bat|ps1)$/i.test(explicit))
-      throw new Error('请指定 codex.exe 或 bin/codex.js；不执行 shell 包装脚本');
+      throw new CliSetupError('请指定 codex.exe 或 bin/codex.js；不执行 shell 包装脚本');
     return extname(explicit) === '.js'
       ? { file: process.execPath, prefix: [explicit] }
       : { file: explicit, prefix: [] };
@@ -26,7 +28,7 @@ export function command(): { file: string; prefix: string[] } {
       if (existsSync(launcher)) return { file: process.execPath, prefix: [launcher] };
     }
   }
-  throw new Error('未找到 Codex CLI。安装并登录后重试，或设置 QUOTACRAFT_CODEX_BIN');
+  throw new CliSetupError('未找到 Codex CLI。安装并登录后重试，或设置 QUOTACRAFT_CODEX_BIN');
 }
 export function launch(args: string[], managed = false): ChildProcessWithoutNullStreams {
   const c = command();

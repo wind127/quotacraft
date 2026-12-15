@@ -126,3 +126,18 @@ it('combines concurrent reads and blocks stale scheduling until successful recov
     service.store.close();
   }
 });
+
+it('reports a missing CLI on the first read without inventing a prior balance', async () => {
+  const service = new Service(new Store(':memory:'));
+  vi.spyOn(codex, 'readQuota').mockRejectedValueOnce(new codex.CliSetupError('未找到 Codex CLI'));
+  try {
+    await expect(service.refreshQuota()).rejects.toThrow('未找到 Codex CLI');
+    const state = service.snapshot();
+    expect(state.quota).toBeNull();
+    expect(state.syncHint).toBe('未找到 Codex CLI');
+    expect(state.plan.fresh).toBe(false);
+    expect(state.executionEnabled).toBe(false);
+  } finally {
+    service.store.close();
+  }
+});

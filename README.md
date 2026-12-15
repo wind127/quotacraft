@@ -29,7 +29,7 @@ npm start
 ```
 
 1. 打开 [本机控制台](http://127.0.0.1:4318)。[状态接口](http://127.0.0.1:4318/api/health) 应显示 `ok: true`、`demo: false`。程序启动时会读取订阅额度。
-2. 先复用现有登录。若找不到 CLI，核对安装路径和 `QUOTACRAFT_CODEX_BIN`。仅在订阅登录缺失或失效时提示本人在本机执行 `codex login` 并选择 ChatGPT。无需交出令牌或密钥。登录后刷新额度。
+2. 先复用现有登录。在启动服务的终端运行 `codex --version`。未安装时按 [Codex CLI 指南](https://developers.openai.com/codex/cli/)安装。若报缺平台依赖，请确认允许安装 npm 可选依赖并重新安装 CLI。若终端可用而服务找不到 CLI，核对安装路径和 `QUOTACRAFT_CODEX_BIN`。仅在订阅登录缺失或失效时提示本人在本机执行 `codex login` 并选择 ChatGPT。无需交出令牌或密钥。修改路径后重启 QuotaCraft，登录后刷新额度。首次同步成功前，页面应显示尚未取得额度。
 3. 在控制台或 `/api/state` 核实本次同步获得 `quota.source = codex`、非空 `windows`、新的 `observedAt`，并且没有同步错误。旧快照或手动数据不能证明已接通。可在「任务安排」查看本人添加的任务，不要启动执行队列。
 4. 交付实际网址、数据目录与重启方法。默认数据库为 `~/.quotacraft/state.sqlite`。按 Ctrl+C 停止，在原目录用相同环境运行 `npm start` 恢复。更换设备前先停止服务并备份数据目录。
 
