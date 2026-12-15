@@ -307,62 +307,74 @@ function App() {
                       录入额度 <ArrowRight size={14} />
                     </button>
                   </div>
-                  <div className="budget-values">
-                    <div>
-                      <span>可安排预算</span>
-                      <strong>
-                        {number(state.plan.availableBudget)}
-                        <small> pp</small>
-                      </strong>
-                    </div>
-                    <div className="budget-support">
-                      <span>
-                        最紧窗口剩余 <b>{number(state.plan.remaining)}%</b>
-                      </span>
-                      <span>
-                        应急预留 <b>{state.policy.reservePercent}%</b>
-                      </span>
-                    </div>
-                  </div>
-                  <div className="allocation-rail" aria-label="剩余、已安排和预留额度">
-                    <div
-                      className="rail-used"
-                      style={{ width: `${100 - state.plan.remaining}%` }}
-                    />
-                    <div
-                      className="rail-planned"
-                      style={{ width: `${Math.min(state.plan.allocated, state.plan.remaining)}%` }}
-                    />
-                    <div
-                      className="rail-free"
-                      style={{
-                        width: `${Math.max(0, state.plan.remaining - state.plan.allocated - state.policy.reservePercent)}%`,
-                      }}
-                    />
-                    <div
-                      className="rail-reserve"
-                      style={{
-                        width: `${Math.min(state.policy.reservePercent, Math.max(0, state.plan.remaining - state.plan.allocated))}%`,
-                      }}
-                    />
-                  </div>
-                  <div className="rail-legend">
-                    <span>
-                      <i className="planned" />
-                      已安排 {number(state.plan.allocated)} pp
-                    </span>
-                    <span>
-                      <i className="free" />
-                      未分配 {number(state.plan.unallocatedBudget)} pp
-                    </span>
-                    <span>
-                      <i className="reserve" />
-                      预留
-                    </span>
-                  </div>
-                  <p className="footnote">
-                    pp = 额度百分点。估计成本保守应用到每个窗口，并计入收尾预算。
-                  </p>
+                  {!state.quota || (state.quota.source === 'codex' && state.syncFailedAt) ? (
+                    <p role="status" className="footnote">
+                      {state.quota
+                        ? '上次读数已过期，预算计算已暂停。'
+                        : '尚未取得额度。同步 Codex 或录入额度后即可查看预算。'}
+                    </p>
+                  ) : (
+                    <>
+                      <div className="budget-values">
+                        <div>
+                          <span>可安排预算</span>
+                          <strong>
+                            {number(state.plan.availableBudget)}
+                            <small> pp</small>
+                          </strong>
+                        </div>
+                        <div className="budget-support">
+                          <span>
+                            最紧窗口剩余 <b>{number(state.plan.remaining)}%</b>
+                          </span>
+                          <span>
+                            应急预留 <b>{state.policy.reservePercent}%</b>
+                          </span>
+                        </div>
+                      </div>
+                      <div className="allocation-rail" aria-label="剩余、已安排和预留额度">
+                        <div
+                          className="rail-used"
+                          style={{ width: `${100 - state.plan.remaining}%` }}
+                        />
+                        <div
+                          className="rail-planned"
+                          style={{
+                            width: `${Math.min(state.plan.allocated, state.plan.remaining)}%`,
+                          }}
+                        />
+                        <div
+                          className="rail-free"
+                          style={{
+                            width: `${Math.max(0, state.plan.remaining - state.plan.allocated - state.policy.reservePercent)}%`,
+                          }}
+                        />
+                        <div
+                          className="rail-reserve"
+                          style={{
+                            width: `${Math.min(state.policy.reservePercent, Math.max(0, state.plan.remaining - state.plan.allocated))}%`,
+                          }}
+                        />
+                      </div>
+                      <div className="rail-legend">
+                        <span>
+                          <i className="planned" />
+                          已安排 {number(state.plan.allocated)} pp
+                        </span>
+                        <span>
+                          <i className="free" />
+                          未分配 {number(state.plan.unallocatedBudget)} pp
+                        </span>
+                        <span>
+                          <i className="reserve" />
+                          预留
+                        </span>
+                      </div>
+                      <p className="footnote">
+                        pp = 额度百分点。估计成本保守应用到每个窗口，并计入收尾预算。
+                      </p>
+                    </>
+                  )}
                 </section>
                 <section className="card reset-card">
                   <div className="section-top">
@@ -391,7 +403,9 @@ function App() {
               </div>
               {state.syncFailedAt && (
                 <p role="status" className="sync-warning">
-                  {date(state.syncFailedAt)} 同步失败。上次的 Codex 读数只供参考，服务会自动重试。
+                  {date(state.syncFailedAt)} 同步失败。{state.syncHint}
+                  {state.quota?.source === 'codex' && '上次的 Codex 读数只供参考。'}
+                  服务会自动重试。
                 </p>
               )}
               {state.accountHistory.length > 0 && (

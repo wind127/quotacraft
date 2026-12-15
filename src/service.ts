@@ -9,7 +9,7 @@ import {
   type Task,
 } from './domain.js';
 import { makePlan, burnRate, forecast, isFresh } from './planner.js';
-import { readQuota } from './codex.js';
+import { CliSetupError, readQuota } from './codex.js';
 import { readCommunityForecast, readTibo, signalKey } from './signals.js';
 
 function accountId(q: QuotaSnapshot) {
@@ -18,6 +18,7 @@ function accountId(q: QuotaSnapshot) {
 
 export class Service {
   private pendingRead?: Promise<QuotaSnapshot>;
+  private syncHint?: string;
   constructor(
     readonly store: Store,
     readonly demo = false,
@@ -56,6 +57,7 @@ export class Service {
       signals: [...signals].reverse(),
       accountHistory,
       syncFailedAt,
+      syncHint: syncFailedAt ? this.syncHint : undefined,
       plan: makePlan(tasks, blocked ? null : quota, policy, signals, now),
       burn: blocked || !isFresh(quota, policy, now) ? [] : burnRate(history.slice(-500), now),
       forecast: forecast(signals, now),
@@ -141,9 +143,13 @@ export class Service {
     if (!this.pendingRead) {
       this.pendingRead = readQuota()
         .then((sample) => this.saveQuota(sample))
-        .catch(() => {
+        .catch((error: unknown) => {
           this.store.put('settings', 'syncFailedAt', new Date().toISOString());
-          throw new Error('Codex 同步失败，已保留上次读数。请检查登录后重试。');
+          this.syncHint =
+            error instanceof CliSetupError
+              ? error.message
+              : '请用 codex --version 检查 CLI，再确认已用 ChatGPT 登录并重试。';
+          throw new Error('Codex 同步失败。' + this.syncHint);
         })
         .finally(() => {
           this.pendingRead = undefined;
