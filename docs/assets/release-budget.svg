@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 394" width="1200" height="394" role="img" aria-labelledby="title desc">
+  <title id="title">QuotaCraft · 发版前的额度预算</title>
+  <desc id="desc">示例中剩余 59 个百分点，20 留作应急，27 用于三项任务，余下 12 不足以安排另需 27 个百分点的导出重构。</desc>
+  <rect width="1200" height="394" rx="22" fill="#101c27"/>
+  <g font-family="Inter, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif" fill="#f6fbff">
+    <text x="56" y="65" font-size="29" font-weight="600">本轮剩余 59 个百分点</text>
+    <text x="1140" y="64" text-anchor="end" fill="#adc2d4" font-size="23">Codex　/　模拟排期</text>
+    <rect x="56" y="108" width="492" height="76" rx="8" fill="#77e3bd"/>
+    <rect x="556" y="108" width="218" height="76" rx="8" fill="#a7caff"/>
+    <rect x="782" y="108" width="364" height="76" rx="8" fill="#43586c"/>
+    <g font-size="28" text-anchor="middle" font-weight="700">
+      <text x="302" y="156" fill="#0e3131">已安排 27</text>
+      <text x="665" y="156" fill="#102b46">可用 12</text>
+      <text x="964" y="156">应急预留 20</text>
+    </g>
+    <g font-size="23" fill="#c8d6e2">
+      <text x="57" y="228">登录修复 12　+　集成测试 10　+　文档 5</text>
+      <path d="M56 270H1144" stroke="#3b5065" stroke-width="2"/>
+    </g>
+    <circle cx="74" cy="328" r="18" fill="#ffca82"/>
+    <path d="M69 321v14m10-14v14" stroke="#251b10" stroke-width="4"/>
+    <text x="110" y="339" font-size="31" font-weight="650">导出重构暂缓</text>
+    <text x="1144" y="339" font-size="29" text-anchor="end" fill="#ffca82">预计要 27，还差 15 个百分点</text>
+  </g>
+</svg>
