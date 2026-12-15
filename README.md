@@ -10,24 +10,32 @@
 
 ## 一键部署
 
-复制给能运行终端命令的 AI 助手。演示使用独立数据，不需要登录 Codex。
+发给能操作本机终端的 AI 助手。自动同步使用 Codex CLI 的 ChatGPT 订阅登录，无需 OpenAI API Key。默认只做规划。
 
 ```text
-本机运行 https://github.com/wind127/quotacraft 的 npm run demo，验证 /api/health 后给我网址，勿启用执行队列。
+按 https://github.com/wind127/quotacraft 的 README「正式部署」同步我的 Codex 额度，缺配置再问我，验证后给我入口，勿执行任务。
 ```
 
-## 离线演示
+### 正式部署
 
-准备 Git 和 Node.js 22.13+。开发模式直接运行以下命令。
+准备 Git、Node.js 22.13+ 和 [Codex CLI](https://learn.chatgpt.com/docs/cli)。复用已有安装和数据。首次在固定目录执行以下命令。启动前确认当前进程的 `QUOTACRAFT_ALLOW_EXEC` 未设置或为 `0`。
 
 ```sh
 git clone https://github.com/wind127/quotacraft.git
 cd quotacraft
 npm ci
-npm run demo
+npm run build
+npm start
 ```
 
-打开 [本机控制台](http://127.0.0.1:4318)。[状态接口](http://127.0.0.1:4318/api/health) 中 `ok` 和 `demo` 都应为 `true`。按 Ctrl+C 退出。若要体验构建版，依次运行 `npm run build` 和 `npm run start:demo`。
+1. 打开 [本机控制台](http://127.0.0.1:4318)。[状态接口](http://127.0.0.1:4318/api/health) 应显示 `ok: true`、`demo: false`。程序启动时会读取订阅额度。
+2. 先复用现有登录。若找不到 CLI，核对安装路径和 `QUOTACRAFT_CODEX_BIN`。仅在订阅登录缺失或失效时提示本人在本机执行 `codex login` 并选择 ChatGPT。无需交出令牌或密钥。登录后刷新额度。
+3. 在控制台或 `/api/state` 核实本次同步获得 `quota.source = codex`、非空 `windows`、新的 `observedAt`，并且没有同步错误。旧快照或手动数据不能证明已接通。可在「任务安排」查看本人添加的任务，不要启动执行队列。
+4. 交付实际网址、数据目录与重启方法。默认数据库为 `~/.quotacraft/state.sqlite`。按 Ctrl+C 停止，在原目录用相同环境运行 `npm start` 恢复。更换设备前先停止服务并备份数据目录。
+
+## 离线演示
+
+只想了解排期算法时，在已安装依赖的仓库里运行 `npm run demo`。演示使用独立数据库。切换到自己的额度前先停止演示服务。
 
 **看「任务安排」最后一行。** 首次演示里，导出重构需要 27 个百分点，包含 5 个百分点的收尾预算。留给它的只有 12，所以系统建议暂缓。表中 `pp` 表示额度百分点，示例全部使用模拟数据。
 
@@ -46,9 +54,7 @@ npm run demo
 
 ## 读取真实额度
 
-先停止演示服务，在仓库根目录运行 `npm run build`。安装 [Codex CLI](https://learn.chatgpt.com/docs/cli) 并通过 `codex login` 使用 ChatGPT 账号登录，然后运行 `npm start`。
-
-打开 [127.0.0.1:4318](http://127.0.0.1:4318)。服务会在启动时和之后每两分钟通过官方 `codex app-server` 读取额度。登录失败时显示原因，保留现有记录，过期数据不会获得执行准入。开发模式使用 `npm run dev` 或 `npm run demo`。
+[正式部署](#正式部署)后每两分钟通过 `codex app-server` 同步。失败时保留最后读数并提示原因。若当前账号不提供订阅额度，可手动录入数值用于规划，自动同步仍待接通。
 
 ## 查看消耗速度的依据
 

@@ -4,32 +4,38 @@
 
 When several projects share one Codex budget, enter your deadlines and cost estimates. QuotaCraft sets aside time-window reserves, includes the cost of finishing each task and shows what can start now.
 
-**[Run the demo](#run-the-demo)** · [Full dashboard](docs/assets/dashboard-desktop.png) · [Mobile view](docs/assets/dashboard-mobile.png) · [中文](README.md)
+**[Connect Codex](#connect-codex)** · [Full dashboard](docs/assets/dashboard-desktop.png) · [Mobile view](docs/assets/dashboard-mobile.png) · [中文](README.md)
 
 ![The first three tasks fit. The refactor needs 27 percentage points and only 12 remain.](docs/assets/demo-schedule.png)
 
 The sample reserves 20 of the 59 percentage points for emergencies. The login fix, integration tests and docs use another 27. That leaves 12 for a refactor estimated at 27. The dashboard uses Chinese labels and synthetic data.
 
-## Run the demo
+## Connect Codex
 
-Paste this into an assistant with terminal access.
+Send this to an assistant with local terminal access.
 
 ```text
-Run https://github.com/wind127/quotacraft locally in demo mode with execution off. Check /api/health and share the URL.
+Use README.en.md in https://github.com/wind127/quotacraft. Verify my Codex quota sync, ask only if sign-in is needed and keep task execution off.
 ```
 
-Or use Git and Node.js 22.13+ to start the demo without an account.
+### Personal setup
+
+Use Git, Node.js 22.13+ and the Codex CLI. Reuse the current installation and data. Leave `QUOTACRAFT_ALLOW_EXEC` unset or set it to `0`. For a new installation run the following commands.
 
 ```sh
 git clone https://github.com/wind127/quotacraft.git
 cd quotacraft
 npm ci
-npm run demo
+npm run build
+npm start
 ```
 
-Open [127.0.0.1:4318](http://127.0.0.1:4318). The [health endpoint](http://127.0.0.1:4318/api/health) should show both `ok` and `demo` as `true`. Stop with Ctrl+C. For a production build, run `npm run build` followed by `npm run start:demo`.
+1. Open [the dashboard](http://127.0.0.1:4318). The [health endpoint](http://127.0.0.1:4318/api/health) must show `ok: true` and `demo: false`.
+2. Reuse the CLI session. Check `QUOTACRAFT_CODEX_BIN` if the CLI cannot be found. Only if needed, have the owner run `codex login` locally with their ChatGPT subscription, then refresh. No API key is required.
+3. Verify a new reading from `quota.source = codex` with nonempty windows and a fresh timestamp in `/api/state`. Check for sync errors. Stored or manual readings alone do not confirm a live connection.
+4. Share the URL, data folder and restart command. Stop with Ctrl+C and resume with `npm start` in the same environment. The database defaults to `~/.quotacraft/state.sqlite`.
 
-**To plan with your own quota**, stop the demo, run `npm run build`, install the Codex CLI, sign in with `codex login` and run `npm start`. Task execution is opt-in.
+For an optional offline tour, stop the service and use `npm run demo`. It uses a separate database.
 
 [Architecture](docs/ARCHITECTURE.md) · [Forecast model](docs/FORECAST.md) · [Security](SECURITY.md)
 
