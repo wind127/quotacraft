@@ -1,26 +1,35 @@
-# QuotaCraft
+# QuotaCraft · Save room for tests and fixes
 
-**You have 59% of your Codex quota left. Can you afford a refactor before the release?** QuotaCraft budgets for tests and fixes, then shows which tasks fit before each window resets.
+**You have 59% of your Codex quota left. Can you fit in a refactor before release?**
 
-[Run the demo](#run-the-demo) · [Full dashboard](docs/assets/dashboard-desktop.png) · [Mobile view](docs/assets/dashboard-mobile.png) · [中文](README.md)
+When several projects share one Codex budget, enter your deadlines and cost estimates. QuotaCraft sets aside time-window reserves, includes the cost of finishing each task and shows what can start now.
 
-![Three tasks fit within the budget. The 27-point refactor has to wait.](docs/assets/demo-schedule.png)
+**[Run the demo](#run-the-demo)** · [Full dashboard](docs/assets/dashboard-desktop.png) · [Mobile view](docs/assets/dashboard-mobile.png) · [中文](README.md)
 
-In this example, a 20-point emergency reserve leaves 39 percentage points (pp) to spend. The first three tasks take 27 pp, leaving 12. The refactor needs 27 pp, so it waits. The dashboard is in Chinese and uses synthetic data.
+![The first three tasks fit. The refactor needs 27 percentage points and only 12 remain.](docs/assets/demo-schedule.png)
+
+The sample reserves 20 of the 59 percentage points for emergencies. The login fix, integration tests and docs use another 27. That leaves 12 for a refactor estimated at 27. The dashboard uses Chinese labels and synthetic data.
 
 ## Run the demo
 
-Use Node.js 22.13 or newer. Demo mode runs in a separate workspace without a Codex account or model calls.
+Paste this into an assistant with terminal access.
 
-```bash
+```text
+Run https://github.com/wind127/quotacraft locally in demo mode with execution off. Check /api/health and share the URL.
+```
+
+Or use Git and Node.js 22.13+ to start the demo without an account.
+
+```sh
 git clone https://github.com/wind127/quotacraft.git
 cd quotacraft
 npm ci
-npm run build
-npm run start:demo
+npm run demo
 ```
 
-Open [127.0.0.1:4318](http://127.0.0.1:4318). To plan with real usage data, stop the demo, install the Codex CLI, sign in with `codex login` and run `npm start`. Task execution is opt-in.
+Open [127.0.0.1:4318](http://127.0.0.1:4318). The [health endpoint](http://127.0.0.1:4318/api/health) should show both `ok` and `demo` as `true`. Stop with Ctrl+C. For a production build, run `npm run build` followed by `npm run start:demo`.
+
+**To plan with your own quota**, stop the demo, run `npm run build`, install the Codex CLI, sign in with `codex login` and run `npm start`. Task execution is opt-in.
 
 [Architecture](docs/ARCHITECTURE.md) · [Forecast model](docs/FORECAST.md) · [Security](SECURITY.md)
 

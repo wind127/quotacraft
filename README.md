@@ -1,26 +1,39 @@
-# QuotaCraft · 给 Codex 留出收尾额度
+# QuotaCraft · 发版前，给 Codex 留够测试和修复额度
 
-**额度还剩 59%，现在能开一个大重构吗？** QuotaCraft 把每项任务的预计用量、测试和修复预算放在一起，按截止时间列出预算够用的任务。
+**还剩 59% 的额度，能顺手把导出模块也重构了吗？**
 
-[运行离线演示](#离线演示) · [完整控制台](docs/assets/dashboard-desktop.png) · [手机视图](docs/assets/dashboard-mobile.png) · [English](README.en.md)
+用 Codex 同时赶几个项目时，在 QuotaCraft 填上每项任务的用量估计和截止时间。它会把测试、修复和应急开销一起算进去，列出这轮能开工的任务，解释哪一项应该等到额度重置。
 
-![演示排期中登录修复、集成测试和文档可以开始，导出重构因超出可用预算而暂缓](docs/assets/demo-schedule.png)
+**[一键部署](#一键部署)** · [看排期明细](docs/assets/demo-schedule.png) · [读真实额度](#读取真实额度) · [English](README.en.md)
 
-**读懂这次排期。** 演示里最紧的窗口还剩 59 个百分点，留出 20 个百分点应急，可安排 39。前三项共用 27，还剩 12。导出重构预计要 27，所以先等下一轮。图中用 `pp` 表示额度百分点，数字均为合成数据。
+[![模拟发版排期。剩余 59 个百分点，预留 20，三项工作占 27。余下 12，不够再做预计 27 的重构。](docs/assets/release-budget.svg)](docs/assets/demo-schedule.png)
+
+## 一键部署
+
+复制给能运行终端命令的 AI 助手。演示使用独立数据，不需要登录 Codex。
+
+```text
+本机运行 https://github.com/wind127/quotacraft 的 npm run demo，验证 /api/health 后给我网址，勿启用执行队列。
+```
 
 ## 离线演示
 
-准备 Node.js 22.13 或更新版本。演示空间与真实数据分开保存，不连接账号，不调用模型。
+准备 Git 和 Node.js 22.13+。开发模式直接运行以下命令。
 
-```bash
+```sh
 git clone https://github.com/wind127/quotacraft.git
 cd quotacraft
 npm ci
-npm run build
-npm run start:demo
+npm run demo
 ```
 
-打开 [127.0.0.1:4318](http://127.0.0.1:4318)，在「任务安排」里查看重构暂缓的原因和收尾预留。默认只做规划，执行队列需要显式启用。
+打开 [本机控制台](http://127.0.0.1:4318)。[状态接口](http://127.0.0.1:4318/api/health) 中 `ok` 和 `demo` 都应为 `true`。按 Ctrl+C 退出。若要体验构建版，依次运行 `npm run build` 和 `npm run start:demo`。
+
+**看「任务安排」最后一行。** 首次演示里，导出重构需要 27 个百分点，包含 5 个百分点的收尾预算。留给它的只有 12，所以系统建议暂缓。表中 `pp` 表示额度百分点，示例全部使用模拟数据。
+
+![登录修复、集成测试、部署文档可以开始，导出重构因预算不足暂缓](docs/assets/demo-schedule.png)
+
+[完整控制台](docs/assets/dashboard-desktop.png) · [手机视图](docs/assets/dashboard-mobile.png)
 
 ## 从计划到验收
 
@@ -31,19 +44,9 @@ npm run start:demo
 - **重置有证据层级**：正常周期恢复、Tibo 公开信号、赠送重置次数和本账号额度恢复分别记录。概率、预告和账号观测不混为一谈。
 - **Web + CLI + MCP**：使用同一个本地 SQLite 数据库，无需 OpenAI API Key，不读取 `auth.json`，不安装系统后台任务。
 
-## 一键安装部署 Prompt
-
-复制以下 prompt 给有终端执行权限的 AI 编程助手（如 Codex）：
-
-```text
-请在本机安装并启动 QuotaCraft：https://github.com/wind127/quotacraft。
-检查并补齐 Git 和 Node.js 22.13+；克隆到 quotacraft 目录（已有则复用并保留本地改动），执行 npm ci 和 npm run build。Codex CLI 已安装且已登录时用 npm start，否则先用 npm run start:demo，并告知接入真实额度的下一步。
-在后台启动，设置 QUOTACRAFT_ALLOW_EXEC=0；4318 被占用时通过 QUOTACRAFT_PORT 选择空闲端口。确认 /api/health 返回 ok: true，打开 http://127.0.0.1:<端口>，最后报告安装路径、访问地址及停止、再次启动的方法。
-```
-
 ## 读取真实额度
 
-在已安装并构建的仓库中，先停止演示服务。安装 [Codex CLI](https://learn.chatgpt.com/docs/cli) 并通过 `codex login` 使用 ChatGPT 账号登录，然后运行 `npm start`。
+先停止演示服务，在仓库根目录运行 `npm run build`。安装 [Codex CLI](https://learn.chatgpt.com/docs/cli) 并通过 `codex login` 使用 ChatGPT 账号登录，然后运行 `npm start`。
 
 打开 [127.0.0.1:4318](http://127.0.0.1:4318)。服务会在启动时和之后每两分钟通过官方 `codex app-server` 读取额度。登录失败时显示原因，保留现有记录，过期数据不会获得执行准入。开发模式使用 `npm run dev` 或 `npm run demo`。
 
