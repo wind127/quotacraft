@@ -1,8 +1,10 @@
 # QuotaCraft · 发版前，给 Codex 留够测试和修复额度
 
+[English](README.md) · **简体中文** · **[一键部署](#一键部署)** · [看排期明细](docs/assets/demo-schedule.png) · [读真实额度](#读取真实额度)
+
 **还剩 59% 的额度，能顺手把导出模块也重构了吗？**
 
-[English](README.md) · **[一键部署](#一键部署)** · [看排期明细](docs/assets/demo-schedule.png) · [读真实额度](#读取真实额度)
+[![本地优先](https://img.shields.io/badge/privacy-local--first-007f72?style=flat-square)](#当前边界) [![Node.js 22+](https://img.shields.io/badge/node.js-22.13%2B-3265bc?style=flat-square)](#正式部署) [![MCP](https://img.shields.io/badge/protocol-MCP-3265bc?style=flat-square)](#mcp-接入) [![MIT](https://img.shields.io/badge/license-MIT-536579?style=flat-square)](LICENSE) [![CI](https://github.com/wind127/quotacraft/actions/workflows/ci.yml/badge.svg)](https://github.com/wind127/quotacraft/actions/workflows/ci.yml)
 
 用 Codex 同时赶几个项目时，在 QuotaCraft 填上每项任务的用量估计和截止时间。它会把测试、修复和应急开销一起算进去，列出这轮能开工的任务，解释哪一项应该等到额度重置。
 
@@ -176,4 +178,4 @@ npm run test:e2e    # 桌面和 375px 视口浏览器验收
 
 实现为独立编写，没有复制调研仓库的源码。机制参考 [官方 Codex App Server](https://learn.chatgpt.com/docs/app-server)、[MCP TypeScript SDK](https://github.com/modelcontextprotocol/typescript-sdk)；竞品调研包含 [Tibo Reset Radar](https://github.com/RZX00/tibo-reset-radar)、[Usage Guard](https://github.com/agent-layer-mcp/usage-guard)、[Codex Quota Guard](https://github.com/valentine-89/codex-quota-guard-mcp)、[Codex Fuel Gauge](https://github.com/zcor/codex-fuel-gauge) 和 [Tokenmax](https://github.com/danieldrinhausen/Tokenmax)。
 
-MIT License。独立社区项目，与 OpenAI 无隶属关系。
+[MIT License](LICENSE)。独立社区项目，与 OpenAI 无隶属关系。
