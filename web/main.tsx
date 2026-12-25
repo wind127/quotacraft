@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
   Activity,
+  AlertTriangle,
   ArrowDownToLine,
   ArrowRight,
   Bell,
@@ -15,6 +16,7 @@ import {
   LayoutDashboard,
   ListChecks,
   Loader2,
+  Moon,
   Pause,
   Play,
   Plus,
@@ -23,6 +25,7 @@ import {
   Save,
   Settings2,
   ShieldCheck,
+  Sun,
   Terminal,
   Trash2,
   X,
@@ -107,6 +110,29 @@ function App() {
   const [notifications, setNotifications] = useState(
     localStorage.getItem('quotacraft.notifications') === 'true',
   );
+  const [theme, setTheme] = useState<'light' | 'dark'>(() => {
+    const saved = localStorage.getItem('quotacraft.theme');
+    if (saved === 'light' || saved === 'dark') return saved;
+    return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  });
+  const toggleTheme = () => {
+    const next = theme === 'dark' ? 'light' : 'dark';
+    setTheme(next);
+    document.documentElement.dataset.theme = next;
+    try {
+      localStorage.setItem('quotacraft.theme', next);
+    } catch {}
+  };
+  useEffect(() => {
+    const mq = window.matchMedia('(prefers-color-scheme: dark)');
+    const onChange = (e: MediaQueryListEvent) => {
+      if (!localStorage.getItem('quotacraft.theme')) {
+        setTheme(e.matches ? 'dark' : 'light');
+      }
+    };
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
   const seen = useRef(new Set<string>());
   const initialized = useRef(false);
   const refresh = async () => {
@@ -190,68 +216,87 @@ function App() {
     );
   const active = state.tasks.filter((t) => t.status !== 'done');
   const notices = state.notices.filter((n) => !n.read).length;
+  const quotaUnavailable = !state.quota || (state.quota.source === 'codex' && state.syncFailedAt);
+  const budgetHealth = quotaUnavailable
+    ? 'stale'
+    : !state.plan.fresh
+      ? 'stale'
+      : state.plan.availableBudget <= 0
+        ? 'depleted'
+        : state.plan.unallocatedBudget <= 5
+          ? 'tight'
+          : 'safe';
   return (
     <div className="shell">
       <aside className="sidebar">
-        <a className="brand" href="/" aria-label="QuotaCraft 首页">
-          <span className="brand-symbol">
-            <i />
-            <i />
-            <i />
-            <i />
-          </span>
-          <span>
-            QuotaCraft<small>每一份额度，都有安排</small>
-          </span>
-        </a>
-        <div className="workspace-label">
-          个人工作台 <span>LOCAL</span>
-        </div>
-        <nav aria-label="主导航">
-          {(
-            [
-              { id: 'plan', label: '任务与预算', icon: LayoutDashboard },
-              { id: 'signals', label: '重置信号', icon: Radio },
-              { id: 'history', label: '策略成绩单', icon: ListChecks },
-              { id: 'settings', label: '调度设置', icon: Settings2 },
-            ] as const
-          ).map((x) => (
-            <button
-              className={tab === x.id ? 'nav-item active' : 'nav-item'}
-              key={x.id}
-              onClick={() => setTab(x.id)}
-            >
-              <x.icon size={19} />
-              {x.label}
-              {x.id === 'plan' && <span className="nav-count">{active.length}</span>}
-            </button>
-          ))}
-        </nav>
-        <div className="sidebar-note">
-          <ShieldCheck size={24} />
-          <strong>在你的电脑上运行</strong>
-          <p>任务与额度记录保存在本地。连接 Codex 即可读取真实额度。</p>
-          <span className="online-dot" /> 本地服务已连接
-        </div>
-        <div className="sidebar-footer">
-          v0.1.1 <span>OPEN SOURCE</span>
+        <div className="sidebar-sticky">
+          <a className="brand" href="/" aria-label="QuotaCraft 首页">
+            <span className="brand-symbol" aria-hidden="true">
+              <i />
+              <i />
+              <i />
+              <i />
+            </span>
+            <span>
+              QuotaCraft<small>每一份额度，都有安排</small>
+            </span>
+          </a>
+          <div className="workspace-label">个人工作台</div>
+          <nav aria-label="主导航">
+            {(
+              [
+                { id: 'plan', label: '任务与预算', icon: LayoutDashboard },
+                { id: 'signals', label: '重置信号', icon: Radio },
+                { id: 'history', label: '策略成绩单', icon: ListChecks },
+                { id: 'settings', label: '调度设置', icon: Settings2 },
+              ] as const
+            ).map((x) => (
+              <button
+                className={tab === x.id ? 'nav-item active' : 'nav-item'}
+                key={x.id}
+                onClick={() => setTab(x.id)}
+              >
+                <x.icon size={18} strokeWidth={1.85} />
+                <span className="nav-label">{x.label}</span>
+                {x.id === 'plan' && <span className="nav-count">{active.length}</span>}
+              </button>
+            ))}
+          </nav>
+          <div className="sidebar-note">
+            <div className="sidebar-note-head">
+              <ShieldCheck size={16} strokeWidth={1.9} />
+              <strong>本地优先运行</strong>
+            </div>
+            <p>任务与额度记录保存在本地，连接 Codex 即可读取真实额度。</p>
+            <div className="sidebar-status">
+              <span className="online-dot" aria-hidden="true" /> 本地服务已连接
+            </div>
+          </div>
+          <div className="sidebar-footer">
+            <span>QuotaCraft</span>
+            <span>v0.1.1</span>
+          </div>
         </div>
       </aside>
       <div className="workspace">
         <header className="topbar">
           <span className="breadcrumb">
             工作台 <ChevronRight size={14} />
-            {
+            <strong>
               {
-                plan: '任务与预算',
-                signals: '重置信号',
-                history: '策略成绩单',
-                settings: '调度设置',
-              }[tab]
-            }
+                {
+                  plan: '任务与预算',
+                  signals: '重置信号',
+                  history: '策略成绩单',
+                  settings: '调度设置',
+                }[tab]
+              }
+            </strong>
           </span>
           <div className="top-actions">
-            <span className={`source-tag ${state.demo ? 'demo' : ''}`}>
+            <span
+              className={`source-tag ${state.demo ? 'demo' : state.quota?.source === 'codex' ? 'live' : 'manual'}`}
+            >
               {state.demo
                 ? '演示空间'
                 : state.quota?.source === 'codex'
@@ -260,10 +305,22 @@ function App() {
             </span>
             <button
               className="icon-button"
+              aria-label={theme === 'dark' ? '切换浅色模式' : '切换深色模式'}
+              title={theme === 'dark' ? '切换浅色模式' : '切换深色模式'}
+              onClick={toggleTheme}
+            >
+              {theme === 'dark' ? (
+                <Sun size={18} strokeWidth={1.85} />
+              ) : (
+                <Moon size={18} strokeWidth={1.85} />
+              )}
+            </button>
+            <button
+              className="icon-button"
               aria-label={`查看消息，${notices} 条未读`}
               onClick={() => setModal({ type: 'notices' })}
             >
-              <Bell size={20} />
+              <Bell size={18} strokeWidth={1.85} />
               {notices > 0 && <i className="notification-dot" />}
             </button>
           </div>
@@ -289,47 +346,63 @@ function App() {
             <>
               <div className="page-heading">
                 <div>
-                  <div className="eyebrow">WORK, WITH A BUDGET</div>
                   <h1>把额度，留给重要的事。</h1>
                   <p>先保障必须完成的任务，再安排值得推进的工作。</p>
                 </div>
                 <button className="primary" onClick={() => setModal({ type: 'task' })}>
-                  <Plus size={18} /> 添加任务
+                  <Plus size={16} strokeWidth={2.2} /> 添加任务
                 </button>
               </div>
               <div className="overview-grid">
-                <section className="card budget-card">
+                <section className={`card budget-card state-${budgetHealth}`}>
                   <div className="section-top">
                     <h2>
-                      <Gauge size={18} /> 本轮额度安排
+                      <Gauge size={17} strokeWidth={1.9} /> 本轮额度安排
                     </h2>
                     <button className="text-button" onClick={() => setModal({ type: 'quota' })}>
                       录入额度 <ArrowRight size={14} />
                     </button>
                   </div>
-                  {!state.quota || (state.quota.source === 'codex' && state.syncFailedAt) ? (
-                    <p role="status" className="footnote">
-                      {state.quota
-                        ? '上次读数已过期，预算计算已暂停。'
-                        : '尚未取得额度。同步 Codex 或录入额度后即可查看预算。'}
-                    </p>
+                  {quotaUnavailable ? (
+                    <div role="status" className="stale-callout">
+                      <AlertTriangle size={17} />
+                      <span>
+                        {state.quota
+                          ? '上次读数已过期，预算计算已暂停。'
+                          : '尚未取得额度。同步 Codex 或录入额度后即可查看预算。'}
+                      </span>
+                    </div>
                   ) : (
                     <>
                       <div className="budget-values">
-                        <div>
-                          <span>可安排预算</span>
+                        <div className="budget-hero">
+                          <span className="metric-label">
+                            可安排预算
+                            <span className={`budget-state-pill ${budgetHealth}`}>
+                              {
+                                {
+                                  safe: '预算充裕',
+                                  tight: '余量偏紧',
+                                  depleted: '触及预留线',
+                                  stale: '待同步',
+                                }[budgetHealth]
+                              }
+                            </span>
+                          </span>
                           <strong>
                             {number(state.plan.availableBudget)}
-                            <small> pp</small>
+                            <small>pp</small>
                           </strong>
                         </div>
                         <div className="budget-support">
-                          <span>
-                            最紧窗口剩余 <b>{number(state.plan.remaining)}%</b>
-                          </span>
-                          <span>
-                            应急预留 <b>{state.policy.reservePercent}%</b>
-                          </span>
+                          <div className="support-row">
+                            <span>最紧窗口剩余</span>
+                            <b>{number(state.plan.remaining)}%</b>
+                          </div>
+                          <div className="support-row">
+                            <span>应急预留</span>
+                            <b>{state.policy.reservePercent}%</b>
+                          </div>
                         </div>
                       </div>
                       <div className="allocation-rail" aria-label="剩余、已安排和预留额度">
@@ -358,6 +431,10 @@ function App() {
                       </div>
                       <div className="rail-legend">
                         <span>
+                          <i className="used" />
+                          已用 {number(100 - state.plan.remaining)}%
+                        </span>
+                        <span>
                           <i className="planned" />
                           已安排 {number(state.plan.allocated)} pp
                         </span>
@@ -367,7 +444,7 @@ function App() {
                         </span>
                         <span>
                           <i className="reserve" />
-                          预留
+                          预留 {state.policy.reservePercent}%
                         </span>
                       </div>
                       <p className="footnote">
@@ -376,17 +453,19 @@ function App() {
                     </>
                   )}
                 </section>
-                <section className="card reset-card">
+                <section className={`card reset-card ${state.plan.fresh ? '' : 'is-stale'}`}>
                   <div className="section-top">
                     <h2>
-                      <Clock3 size={18} /> 下次周期恢复
+                      <Clock3 size={17} strokeWidth={1.9} /> 下次周期恢复
                     </h2>
                     <span className={`badge ${state.plan.fresh ? 'green' : 'amber'}`}>
                       {state.plan.fresh ? '数据有效' : '需要同步'}
                     </span>
                   </div>
-                  <strong className="reset-countdown">{countdown(state.plan.nextResetAt)}</strong>
-                  <p>{date(state.plan.nextResetAt)}</p>
+                  <div className="reset-main">
+                    <strong className="reset-countdown">{countdown(state.plan.nextResetAt)}</strong>
+                    <p className="reset-time">{date(state.plan.nextResetAt)}</p>
+                  </div>
                   <div className="reset-bottom">
                     <span>
                       {state.quota ? `上次读取 ${date(state.quota.observedAt)}` : '尚无额度数据'}
@@ -396,7 +475,7 @@ function App() {
                       disabled={busy || state.demo}
                       onClick={() => void act(() => api('/quota/refresh', {}), '额度已同步')}
                     >
-                      <RefreshCw size={14} className={busy ? 'spin' : ''} /> 同步 Codex
+                      <RefreshCw size={13} className={busy ? 'spin' : ''} /> 同步 Codex
                     </button>
                   </div>
                 </section>
@@ -428,18 +507,27 @@ function App() {
                 </details>
               )}
               <div className="window-row">
-                {state.quota?.windows.map((w) => (
-                  <div className="window-meter" key={w.id}>
-                    <div>
-                      <span>{w.name}</span>
-                      <b>{number(100 - w.usedPercent)}% 剩余</b>
+                {state.quota?.windows.map((w) => {
+                  const remainingPct = Math.max(0, 100 - w.usedPercent);
+                  const tone =
+                    remainingPct <= state.policy.reservePercent
+                      ? 'critical'
+                      : remainingPct <= state.policy.reservePercent + 15
+                        ? 'tight'
+                        : 'safe';
+                  return (
+                    <div className={`window-meter tone-${tone}`} key={w.id}>
+                      <div className="window-meter-top">
+                        <span className="window-name">{w.name}</span>
+                        <b className="window-pct">{number(remainingPct)}% 剩余</b>
+                      </div>
+                      <div className="thin-track">
+                        <i style={{ width: `${remainingPct}%` }} />
+                      </div>
+                      <small>窗口到期 · {countdown(w.resetsAt)}</small>
                     </div>
-                    <div className="thin-track">
-                      <i style={{ width: `${100 - w.usedPercent}%` }} />
-                    </div>
-                    <small>窗口到期 · {countdown(w.resetsAt)}</small>
-                  </div>
-                )) ?? <p className="empty-inline">录入额度，或连接 Codex 开始规划。</p>}
+                  );
+                }) ?? <p className="empty-inline">录入额度，或连接 Codex 开始规划。</p>}
               </div>
               <section className="card queue-card">
                 <div className="section-top queue-heading">
@@ -472,11 +560,12 @@ function App() {
                   .map((d) => {
                     const task = state.tasks.find((t) => t.id === d.taskId)!;
                     return (
-                      <article className="task-row" key={task.id}>
+                      <article
+                        className={`task-row action-${d.action} ${d.deadlineRisk ? 'has-risk' : ''}`}
+                        key={task.id}
+                      >
                         <div className="task-identity">
-                          <div className={`task-mark ${task.priority}`}>
-                            <Flag size={17} />
-                          </div>
+                          <span className={`task-rail ${task.priority}`} aria-hidden="true" />
                           <div>
                             <button
                               className="task-title"
@@ -485,32 +574,40 @@ function App() {
                               {task.title}
                             </button>
                             <div className="task-meta">
-                              <span>{task.project}</span>
+                              <span className="task-project">{task.project}</span>
                               <span className={`priority ${task.priority}`}>
                                 {priorities[task.priority]}
                               </span>
-                              <span>{statuses[task.status]}</span>
+                              <span className="task-status-label">{statuses[task.status]}</span>
                             </div>
                             <p className="task-reason">{d.reason}</p>
                           </div>
                         </div>
                         <div className="task-deadline">
-                          {task.deadline ? date(task.deadline) : '可灵活安排'}
-                          {d.deadlineRisk && <span className="risk-label">截止时间有风险</span>}
+                          <span className={task.deadline ? 'deadline-date' : 'deadline-flex'}>
+                            {task.deadline ? date(task.deadline) : '可灵活安排'}
+                          </span>
+                          {d.deadlineRisk && (
+                            <span className="risk-label">
+                              <AlertTriangle size={12} /> 截止时间有风险
+                            </span>
+                          )}
                         </div>
                         <div className="task-cost">
                           <b>
                             {number(task.estimateHigh + task.finishReserve)} <small>pp</small>
                           </b>
-                          <span>含收尾 {task.finishReserve} pp</span>
-                          <span>
-                            {task.minutes} 分钟 ·{' '}
-                            {task.quality === 'high'
-                              ? '高质量'
-                              : task.quality === 'economy'
-                                ? '轻量'
-                                : '均衡'}
-                          </span>
+                          <div className="task-cost-meta">
+                            <span>含收尾 {task.finishReserve} pp</span>
+                            <span>
+                              {task.minutes} 分钟 ·{' '}
+                              {task.quality === 'high'
+                                ? '高质量'
+                                : task.quality === 'economy'
+                                  ? '轻量'
+                                  : '均衡'}
+                            </span>
+                          </div>
                         </div>
                         <div className="task-actions">
                           <span
@@ -596,26 +693,37 @@ function App() {
                 <section className="card pace-card">
                   <div className="section-top">
                     <h2>
-                      <Activity size={18} /> 消耗速度
+                      <Activity size={17} strokeWidth={1.9} /> 消耗速度
                     </h2>
                   </div>
                   {state.burn.length ? (
-                    state.burn.map((b) => (
-                      <div className="pace-row" key={b.id}>
-                        <span>{b.name}</span>
-                        <b>{b.perHour === null ? '样本不足' : `${number(b.perHour)} pp / 小时`}</b>
-                        <small>
-                          {b.samples} 次 · {b.spanMinutes} 分钟 · {b.basis}
-                          {b.minutesToEmpty !== null
-                            ? b.sustainablePerHour !== null &&
-                              b.perHour !== null &&
-                              b.perHour <= b.sustainablePerHour
-                              ? ' · 按此速度可用至重置'
-                              : ' · 约 ' + Math.ceil(b.minutesToEmpty) + ' 分钟耗尽'
-                            : ''}
-                        </small>
-                      </div>
-                    ))
+                    state.burn.map((b) => {
+                      const sustainable =
+                        b.minutesToEmpty !== null &&
+                        b.sustainablePerHour !== null &&
+                        b.perHour !== null &&
+                        b.perHour <= b.sustainablePerHour;
+                      return (
+                        <div className="pace-row" key={b.id}>
+                          <span className="pace-name">{b.name}</span>
+                          <b className="pace-rate">
+                            {b.perHour === null ? '样本不足' : `${number(b.perHour)} pp / 小时`}
+                          </b>
+                          <div className="pace-meta">
+                            <small>
+                              {b.samples} 次 · {b.spanMinutes} 分钟 · {b.basis}
+                            </small>
+                            {b.minutesToEmpty !== null && (
+                              <span className={`pace-outlook ${sustainable ? 'safe' : 'tight'}`}>
+                                {sustainable
+                                  ? '按此速度可用至重置'
+                                  : `约 ${Math.ceil(b.minutesToEmpty)} 分钟耗尽`}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })
                   ) : (
                     <p className="muted">读取额度后开始记录趋势。</p>
                   )}
@@ -623,7 +731,7 @@ function App() {
                 <section className="card signal-preview">
                   <div className="section-top">
                     <h2>
-                      <Radio size={18} /> 临时重置信号
+                      <Radio size={17} strokeWidth={1.9} /> 临时重置信号
                     </h2>
                     <button className="text-button" onClick={() => setTab('signals')}>
                       查看信号 <ArrowRight size={14} />
@@ -646,12 +754,11 @@ function App() {
             <>
               <div className="page-heading">
                 <div>
-                  <div className="eyebrow">EVIDENCE BEFORE EXPECTATIONS</div>
                   <h1>重置信号，逐条有据。</h1>
                   <p>区分预告、已发生的重置和赠送次数。提醒后再观察本账号是否恢复。</p>
                 </div>
                 <button className="primary" onClick={() => setModal({ type: 'signal' })}>
-                  <Plus size={18} /> 添加信号
+                  <Plus size={16} strokeWidth={2.2} /> 添加信号
                 </button>
               </div>
               <div className="forecast-grid">
@@ -660,9 +767,12 @@ function App() {
                   { label: '未来 72 小时', value: state.forecast.probability72h },
                   { label: '未来 7 天', value: state.forecast.probability7d },
                 ].map((f) => (
-                  <section className="card forecast-card" key={f.label}>
+                  <section
+                    className={`card forecast-card ${f.value === null ? 'is-empty' : ''}`}
+                    key={f.label}
+                  >
                     <span>{f.label}</span>
-                    <strong>{f.value === null ? '—' : `${Math.round(f.value * 100)}%`}</strong>
+                    <strong>{f.value === null ? '--' : `${Math.round(f.value * 100)}%`}</strong>
                     <small>
                       {f.value === null ? '历史样本不足，暂不估计' : '实验性估计，尚未校准'}
                     </small>
@@ -757,12 +867,11 @@ function App() {
             <>
               <div className="page-heading">
                 <div>
-                  <div className="eyebrow">MEASURE WHAT GOT DONE</div>
                   <h1>让安排，经得起复盘。</h1>
                   <p>记录实际验收、截止时间和预算误差，逐步改善下一次安排。</p>
                 </div>
                 <button onClick={() => void download()}>
-                  <ArrowDownToLine size={17} /> 导出本地记录
+                  <ArrowDownToLine size={16} /> 导出本地记录
                 </button>
               </div>
               <div className="stats-grid">
@@ -781,7 +890,7 @@ function App() {
                   label="平均估计误差"
                   value={
                     state.stats.averageEstimateError === null
-                      ? '—'
+                      ? '--'
                       : `${number(state.stats.averageEstimateError)} pp`
                   }
                   note={`${state.stats.costSamples} 个有效成本样本`}
@@ -848,7 +957,6 @@ function App() {
             <>
               <div className="page-heading">
                 <div>
-                  <div className="eyebrow">YOUR PRIORITIES, YOUR RULES</div>
                   <h1>额度怎么用，由你决定。</h1>
                   <p>保留应急余量，选择任务档位，在明确边界内自动推进。</p>
                 </div>
@@ -1049,7 +1157,7 @@ function App() {
 
 function Stat({ label, value, note }: { label: string; value: string; note: string }) {
   return (
-    <section className="card stat-card">
+    <section className={`card stat-card ${value === '--' ? 'is-empty' : ''}`}>
       <span>{label}</span>
       <strong>{value}</strong>
       <small>{note}</small>
