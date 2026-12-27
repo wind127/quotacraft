@@ -1,21 +1,19 @@
 # QuotaCraft · Save room for tests and fixes
 
-**English** · [简体中文](README.zh-CN.md) · **[Connect Codex](#connect-codex)** · [Offline demo](#offline-demo) · [Full dashboard](docs/assets/dashboard-desktop.png) · [Mobile view](docs/assets/dashboard-mobile.png)
+**English** · [简体中文](README.zh-CN.md) · [Connect Codex](#connect-codex) · [Offline demo](#offline-demo) · [Desktop](docs/assets/dashboard-desktop.png) · [Mobile](docs/assets/dashboard-mobile.png)
 
-**You have 59% of your Codex quota left. Can you fit in a refactor before release?**
+**59% left in Codex. Only 12 percentage points free for new work.**
 
-[![Local-first](https://img.shields.io/badge/privacy-local--first-007f72?style=flat-square)](#honest-scope) [![Node.js 22+](https://img.shields.io/badge/node.js-22.13%2B-3265bc?style=flat-square)](#personal-setup) [![MCP](https://img.shields.io/badge/protocol-MCP-3265bc?style=flat-square)](#mcp) [![MIT](https://img.shields.io/badge/license-MIT-536579?style=flat-square)](LICENSE) [![CI](https://github.com/wind127/quotacraft/actions/workflows/ci.yml/badge.svg)](https://github.com/wind127/quotacraft/actions/workflows/ci.yml)
-
-When several projects share one Codex budget, enter your deadlines and cost estimates. QuotaCraft sets aside emergency reserves, budgets the cost of testing and finishing each task, and shows what can start now versus what should wait for reset.
+For developers sharing one quota across projects, QuotaCraft uses deadlines and cost estimates to plan the next release. In this example, three tasks need 27 points and emergencies get 20. The 27-point refactor has to wait.
 
 [![Simulated release schedule: 59 pp left, 20 pp reserved, 27 pp used by three tasks, leaving 12 pp — not enough for a 27 pp refactor.](docs/assets/release-budget.svg)](docs/assets/demo-schedule.png)
 
 ## Connect Codex
 
-Send this prompt to an assistant with local terminal access. Automatic sync uses your Codex CLI ChatGPT subscription login—no OpenAI API key required. Planning-only by default.
+Paste into a local coding assistant. Sync uses your ChatGPT subscription login in Codex CLI. No OpenAI API key is needed.
 
 ```text
-Use README.md in https://github.com/wind127/quotacraft. Verify my Codex quota sync, ask only if sign-in is needed and keep task execution off.
+Set up https://github.com/wind127/quotacraft locally, verify live Codex quota sync and return the dashboard URL with task execution off.
 ```
 
 ### Personal setup
@@ -30,10 +28,17 @@ npm run build
 npm start
 ```
 
+Open [the dashboard](http://127.0.0.1:4318). In [state](http://127.0.0.1:4318/api/state), look for `quota.source = codex`, a fresh `observedAt` and nonempty `windows`. If prompted, run `codex login` locally and refresh.
+
+<details>
+<summary>Diagnose missing readings and check the data folder</summary>
+
 1. Open [the dashboard](http://127.0.0.1:4318). The [health endpoint](http://127.0.0.1:4318/api/health) must show `ok: true` and `demo: false`.
 2. Reuse the CLI session: run `codex --version` in the same terminal. If missing, [install the CLI](https://developers.openai.com/codex/cli/) with platform-specific optional dependencies. If needed, set `QUOTACRAFT_CODEX_BIN` to the executable or `bin/codex.js` and restart QuotaCraft. Only if sign-in is missing or expired, run `codex login` locally with your ChatGPT account and refresh.
 3. Verify a live reading in `/api/state` with `quota.source = codex`, nonempty `windows`, a fresh `observedAt` and no sync errors. Cached or manual entries alone do not confirm a live connection.
 4. Share the URL, data directory (`~/.quotacraft/state.sqlite` by default) and restart command. Stop with `Ctrl+C` and resume with `npm start`.
+
+</details>
 
 ## Offline demo
 
@@ -120,3 +125,5 @@ E2E uses Edge locally and Chromium in CI with synthetic data and zero model call
 v0.1.1 is an MVP. Task costs are user estimates in quota percentage points, not tokens. Account-wide changes during execution are not exact per-task attribution. Forecasts are experimental, uncalibrated and never authorize mandatory work on speculative future capacity. Browser notifications require the tab to remain open.
 
 [MIT license](LICENSE). Independently developed; not affiliated with OpenAI.
+
+[![Local-first](https://img.shields.io/badge/privacy-local--first-007f72?style=flat-square)](#honest-scope) [![Node.js 22+](https://img.shields.io/badge/node.js-22.13%2B-3265bc?style=flat-square)](#personal-setup) [![MCP](https://img.shields.io/badge/protocol-MCP-3265bc?style=flat-square)](#mcp) [![MIT](https://img.shields.io/badge/license-MIT-536579?style=flat-square)](LICENSE) [![CI](https://github.com/wind127/quotacraft/actions/workflows/ci.yml/badge.svg)](https://github.com/wind127/quotacraft/actions/workflows/ci.yml)

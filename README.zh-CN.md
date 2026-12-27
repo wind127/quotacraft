@@ -1,26 +1,24 @@
 # QuotaCraft · 发版前，给 Codex 留够测试和修复额度
 
-[English](README.md) · **简体中文** · **[一键部署](#一键部署)** · [看排期明细](docs/assets/demo-schedule.png) · [读真实额度](#读取真实额度)
+[English](README.md) · **简体中文** · [一键部署](#一键部署) · [离线演示](#离线演示) · [排期明细](docs/assets/demo-schedule.png) · [读取真实额度](#读取真实额度)
 
-**还剩 59% 的额度，能顺手把导出模块也重构了吗？**
+**Codex 额度还剩 59%，能分给新任务的只有 12 个百分点。**
 
-[![本地优先](https://img.shields.io/badge/privacy-local--first-007f72?style=flat-square)](#当前边界) [![Node.js 22+](https://img.shields.io/badge/node.js-22.13%2B-3265bc?style=flat-square)](#正式部署) [![MCP](https://img.shields.io/badge/protocol-MCP-3265bc?style=flat-square)](#mcp-接入) [![MIT](https://img.shields.io/badge/license-MIT-536579?style=flat-square)](LICENSE) [![CI](https://github.com/wind127/quotacraft/actions/workflows/ci.yml/badge.svg)](https://github.com/wind127/quotacraft/actions/workflows/ci.yml)
-
-用 Codex 同时赶几个项目时，在 QuotaCraft 填上每项任务的用量估计和截止时间。它会把测试、修复和应急开销一起算进去，列出这轮能开工的任务，解释哪一项应该等到额度重置。
+几个项目共用一份 Codex 额度时，输入截止时间和预估用量，让 QuotaCraft 排出发版前能做的任务。下图中三项工作要用 27 个百分点，应急预留 20，重构还要 27，只能等重置。
 
 [![模拟发版排期。剩余 59 个百分点，预留 20，三项工作占 27。余下 12，不够再做预计 27 的重构。](docs/assets/release-budget.svg)](docs/assets/demo-schedule.png)
 
 ## 一键部署
 
-发给能操作本机终端的 AI 助手。自动同步使用 Codex CLI 的 ChatGPT 订阅登录，无需 OpenAI API Key。默认只做规划。
+发给能使用终端的本机助手。同步额度使用 Codex CLI 的 ChatGPT 订阅登录，无需 OpenAI API 密钥。
 
 ```text
-按 https://github.com/wind127/quotacraft 的 README.zh-CN.md「正式部署」同步我的 Codex 额度，缺配置再问我，验证后给我入口，勿执行任务。
+请在本机部署 https://github.com/wind127/quotacraft，验证 Codex 实时额度同步后给我控制台地址，保持任务执行关闭。
 ```
 
 ### 正式部署
 
-准备 Git、Node.js 22.13+ 和 [Codex CLI](https://learn.chatgpt.com/docs/cli)。复用已有安装和数据。首次在固定目录执行以下命令。启动前确认当前进程的 `QUOTACRAFT_ALLOW_EXEC` 未设置或为 `0`。
+准备 Git、Node.js 22.13+ 和 [Codex CLI](https://developers.openai.com/codex/cli/)。复用已有安装和数据。首次在固定目录执行以下命令。启动前确认当前进程的 `QUOTACRAFT_ALLOW_EXEC` 未设置或为 `0`。
 
 ```sh
 git clone https://github.com/wind127/quotacraft.git
@@ -30,10 +28,17 @@ npm run build
 npm start
 ```
 
+打开[本机控制台](http://127.0.0.1:4318)，在[状态数据](http://127.0.0.1:4318/api/state)核对 `quota.source = codex`、最新 `observedAt` 和非空的 `windows`。若提示登录，在本机执行 `codex login` 后刷新。
+
+<details>
+<summary>未读到额度时检查登录和数据目录</summary>
+
 1. 打开 [本机控制台](http://127.0.0.1:4318)。[状态接口](http://127.0.0.1:4318/api/health) 应显示 `ok: true`、`demo: false`。程序启动时会读取订阅额度。
 2. 先复用现有登录。在启动服务的终端运行 `codex --version`。未安装时按 [Codex CLI 指南](https://developers.openai.com/codex/cli/)安装。若报缺平台依赖，请确认允许安装 npm 可选依赖并重新安装 CLI。若终端可用而服务找不到 CLI，核对安装路径和 `QUOTACRAFT_CODEX_BIN`。仅在订阅登录缺失或失效时提示本人在本机执行 `codex login` 并选择 ChatGPT。无需交出令牌或密钥。修改路径后重启 QuotaCraft，登录后刷新额度。首次同步成功前，页面应显示尚未取得额度。
 3. 在控制台或 `/api/state` 核实本次同步获得 `quota.source = codex`、非空 `windows`、新的 `observedAt`，并且没有同步错误。旧快照或手动数据不能证明已接通。可在「任务安排」查看本人添加的任务，不要启动执行队列。
 4. 交付实际网址、数据目录与重启方法。默认数据库为 `~/.quotacraft/state.sqlite`。按 Ctrl+C 停止，在原目录用相同环境运行 `npm start` 恢复。更换设备前先停止服务并备份数据目录。
+
+</details>
 
 ## 离线演示
 
@@ -179,3 +184,5 @@ npm run test:e2e    # 桌面和 375px 视口浏览器验收
 实现为独立编写，没有复制调研仓库的源码。机制参考 [官方 Codex App Server](https://learn.chatgpt.com/docs/app-server)、[MCP TypeScript SDK](https://github.com/modelcontextprotocol/typescript-sdk)；竞品调研包含 [Tibo Reset Radar](https://github.com/RZX00/tibo-reset-radar)、[Usage Guard](https://github.com/agent-layer-mcp/usage-guard)、[Codex Quota Guard](https://github.com/valentine-89/codex-quota-guard-mcp)、[Codex Fuel Gauge](https://github.com/zcor/codex-fuel-gauge) 和 [Tokenmax](https://github.com/danieldrinhausen/Tokenmax)。
 
 [MIT License](LICENSE)。独立社区项目，与 OpenAI 无隶属关系。
+
+[![本地优先](https://img.shields.io/badge/privacy-local--first-007f72?style=flat-square)](#当前边界) [![Node.js 22+](https://img.shields.io/badge/node.js-22.13%2B-3265bc?style=flat-square)](#正式部署) [![MCP](https://img.shields.io/badge/protocol-MCP-3265bc?style=flat-square)](#mcp-接入) [![MIT](https://img.shields.io/badge/license-MIT-536579?style=flat-square)](LICENSE) [![CI](https://github.com/wind127/quotacraft/actions/workflows/ci.yml/badge.svg)](https://github.com/wind127/quotacraft/actions/workflows/ci.yml)
