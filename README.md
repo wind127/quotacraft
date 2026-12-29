@@ -1,6 +1,6 @@
 # QuotaCraft · Save room for tests and fixes
 
-**English** · [简体中文](README.zh-CN.md) · [Connect Codex](#connect-codex) · [Offline demo](#offline-demo) · [Desktop](docs/assets/dashboard-desktop.png) · [Mobile](docs/assets/dashboard-mobile.png)
+**English** · [简体中文](README.zh-CN.md) · [Quick start](#quick-start) · [Offline demo](#offline-demo) · [Connect Codex](#connect-codex) · [Desktop](docs/assets/dashboard-desktop.png) · [Mobile](docs/assets/dashboard-mobile.png)
 
 **59% left in Codex. Only 12 percentage points free for new work.**
 
@@ -8,22 +8,41 @@ For developers sharing one quota across projects, QuotaCraft uses deadlines and 
 
 [![Simulated release schedule: 59 pp left, 20 pp reserved, 27 pp used by three tasks, leaving 12 pp — not enough for a 27 pp refactor.](docs/assets/release-budget.svg)](docs/assets/demo-schedule.png)
 
-## Connect Codex
+## Quick start
 
-Paste into a local coding assistant. Sync uses your ChatGPT subscription login in Codex CLI. No OpenAI API key is needed.
+Paste this into a local coding assistant. Installing dependencies needs internet. The demo uses simulated data and requires no Codex login or API key.
 
 ```text
-Set up https://github.com/wind127/quotacraft locally, verify live Codex quota sync and return the dashboard URL with task execution off.
+Follow the Quick start at https://github.com/wind127/quotacraft to run the offline demo locally with task execution off, verify why the 27-point refactor must wait and return the dashboard URL without connecting my account.
 ```
 
-### Personal setup
-
-Use Git, Node.js 22.13+ and the [Codex CLI](https://developers.openai.com/codex/cli/). Reuse any existing installation and data directory. Leave `QUOTACRAFT_ALLOW_EXEC` unset or set to `0`.
+For a new checkout, use Git and Node.js 22.13+. Leave `QUOTACRAFT_ALLOW_EXEC` unset or set to `0`. If the dependencies are already installed, keep your existing data and skip to the demo.
 
 ```sh
 git clone https://github.com/wind127/quotacraft.git
 cd quotacraft
 npm ci
+```
+
+### Offline demo
+
+Run this from the repository folder. Both modes use the same port and separate databases. **Before switching either way, stop the running service with Ctrl+C in its terminal.**
+
+```sh
+npm run demo
+```
+
+Open [the dashboard](http://127.0.0.1:4318) and check that [health](http://127.0.0.1:4318/api/health) shows `ok: true` and `demo: true`. In **任务安排** (Task schedule), the first three tasks fit. The export refactor needs **27 pp** including 5 for finishing, but only **12 pp** remain after the 20-point reserve and the first three tasks. The last row recommends deferring it. The UI uses Simplified Chinese and `pp` means quota percentage points.
+
+![The first three tasks fit. The refactor needs 27 percentage points and only 12 remain.](docs/assets/demo-schedule.png)
+
+[Full desktop dashboard](docs/assets/dashboard-desktop.png) · [Mobile view (25 pp reserved)](docs/assets/dashboard-mobile.png)
+
+## Connect Codex
+
+Only continue if you want to read your own quota. Stop the demo with Ctrl+C. Install the [Codex CLI](https://developers.openai.com/codex/cli/) and sign in with your ChatGPT subscription. No OpenAI API key is needed. Leave task execution off and reuse your existing data directory.
+
+```sh
 npm run build
 npm start
 ```
@@ -39,16 +58,6 @@ Open [the dashboard](http://127.0.0.1:4318). In [state](http://127.0.0.1:4318/ap
 4. Share the URL, data directory (`~/.quotacraft/state.sqlite` by default) and restart command. Stop with `Ctrl+C` and resume with `npm start`.
 
 </details>
-
-## Offline demo
-
-Want to test the scheduling logic without connecting an account? Stop the personal service and run `npm run demo` (uses a separate database).
-
-In the built-in demo, the export refactor needs **27 pp** (including a 5 pp finishing reserve) while only **12 pp** remain after the 20 pp reserve and three higher-priority tasks, so QuotaCraft defers it. The UI uses Simplified Chinese labels and synthetic data (`pp` = quota percentage points).
-
-![The first three tasks fit. The refactor needs 27 percentage points and only 12 remain.](docs/assets/demo-schedule.png)
-
-[Full desktop dashboard](docs/assets/dashboard-desktop.png) · [Mobile view (25 pp reserved)](docs/assets/dashboard-mobile.png)
 
 ## Features
 

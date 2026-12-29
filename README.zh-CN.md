@@ -1,6 +1,6 @@
 # QuotaCraft · 发版前，给 Codex 留够测试和修复额度
 
-[English](README.md) · **简体中文** · [一键部署](#一键部署) · [离线演示](#离线演示) · [排期明细](docs/assets/demo-schedule.png) · [读取真实额度](#读取真实额度)
+[English](README.md) · **简体中文** · [快速开始](#快速开始) · [离线演示](#离线演示) · [正式部署](#正式部署) · [读取真实额度](#读取真实额度)
 
 **Codex 额度还剩 59%，能分给新任务的只有 12 个百分点。**
 
@@ -8,22 +8,43 @@
 
 [![模拟发版排期。剩余 59 个百分点，预留 20，三项工作占 27。余下 12，不够再做预计 27 的重构。](docs/assets/release-budget.svg)](docs/assets/demo-schedule.png)
 
-## 一键部署
+<a id="一键部署"></a>
 
-发给能使用终端的本机助手。同步额度使用 Codex CLI 的 ChatGPT 订阅登录，无需 OpenAI API 密钥。
+## 快速开始
+
+把下面这句话发给能使用终端的本机助手。安装依赖需要联网，演示使用模拟数据，无需登录 Codex 或提供 API 密钥。
 
 ```text
-请在本机部署 https://github.com/wind127/quotacraft，验证 Codex 实时额度同步后给我控制台地址，保持任务执行关闭。
+请按 https://github.com/wind127/quotacraft 的快速开始在本机运行离线演示，保持任务执行关闭，不连接我的账号，核对需要 27 个百分点的重构为何暂缓，返回控制台地址。
 ```
 
-### 正式部署
-
-准备 Git、Node.js 22.13+ 和 [Codex CLI](https://developers.openai.com/codex/cli/)。复用已有安装和数据。首次在固定目录执行以下命令。启动前确认当前进程的 `QUOTACRAFT_ALLOW_EXEC` 未设置或为 `0`。
+首次安装需要 Git 和 Node.js 22.13+。确认当前进程的 `QUOTACRAFT_ALLOW_EXEC` 未设置或为 `0`。已装好依赖时，保留已有数据，直接进入离线演示。
 
 ```sh
 git clone https://github.com/wind127/quotacraft.git
 cd quotacraft
 npm ci
+```
+
+### 离线演示
+
+在仓库目录执行下方命令。演示和个人服务共用端口，数据库各自独立。**无论往哪边切换，都先在当前服务的终端按 Ctrl+C 停止它。**
+
+```sh
+npm run demo
+```
+
+打开[本机控制台](http://127.0.0.1:4318)，确认[健康检查](http://127.0.0.1:4318/api/health)显示 `ok: true`、`demo: true`。在「任务安排」里，前三项可以开始。导出重构需要 **27 个百分点**，其中 5 个用于收尾。扣掉 20 个百分点的应急预留和前三项预算后，只剩 **12 个百分点**，所以最后一行建议暂缓重构。界面为简体中文，`pp` 表示额度百分点。
+
+![登录修复、集成测试、部署文档可以开始，导出重构因预算不足暂缓](docs/assets/demo-schedule.png)
+
+[完整控制台](docs/assets/dashboard-desktop.png) · [手机视图（预留 25 个百分点）](docs/assets/dashboard-mobile.png)
+
+## 正式部署
+
+需要读取自己的额度时，再按 Ctrl+C 停止演示。安装 [Codex CLI](https://developers.openai.com/codex/cli/) 并使用 ChatGPT 订阅账号登录，无需 OpenAI API 密钥。保持任务执行关闭，复用已有的数据目录。
+
+```sh
 npm run build
 npm start
 ```
@@ -39,16 +60,6 @@ npm start
 4. 交付实际网址、数据目录与重启方法。默认数据库为 `~/.quotacraft/state.sqlite`。按 Ctrl+C 停止，在原目录用相同环境运行 `npm start` 恢复。更换设备前先停止服务并备份数据目录。
 
 </details>
-
-## 离线演示
-
-只想了解排期算法时，在已安装依赖的仓库里运行 `npm run demo`。演示使用独立数据库。切换到自己的额度前先停止演示服务。
-
-**看「任务安排」最后一行。** 首次演示里，导出重构需要 27 个百分点，包含 5 个百分点的收尾预算。留给它的只有 12，所以系统建议暂缓。表中 `pp` 表示额度百分点，示例全部使用模拟数据。
-
-![登录修复、集成测试、部署文档可以开始，导出重构因预算不足暂缓](docs/assets/demo-schedule.png)
-
-[完整控制台](docs/assets/dashboard-desktop.png) · [手机视图（预留 25 个百分点）](docs/assets/dashboard-mobile.png)
 
 ## 从计划到验收
 
