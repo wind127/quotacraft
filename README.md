@@ -32,7 +32,9 @@ Run this from the repository folder. Both modes use the same port and separate d
 npm run demo
 ```
 
-Open [the dashboard](http://127.0.0.1:4318) and check that [health](http://127.0.0.1:4318/api/health) shows `ok: true` and `demo: true`. In **任务安排** (Task schedule), the first three tasks fit. The export refactor needs **27 pp** including 5 for finishing, but only **12 pp** remain after the 20-point reserve and the first three tasks. The last row recommends deferring it. The UI uses Simplified Chinese and `pp` means quota percentage points.
+Open [the dashboard](http://127.0.0.1:4318) and check that [health](http://127.0.0.1:4318/api/health) shows `ok: true` and `demo: true`. In **任务安排** (Task schedule), the first three tasks fit. The export refactor needs **27 pp** including 5 for finishing, but only **12 pp** remain after the 20-point reserve and the first three tasks. The last row recommends deferring it. `pp` means quota percentage points.
+
+The dashboard starts in Simplified Chinese. Choose **English** for scheduling states, task actions and execution settings. **Settings → Run queue automatically** stays disabled in demo mode and when execution is off. Changing the display language never enables execution. Other screens and some diagnostics remain Chinese. CLI usage and input errors include English.
 
 ![The first three tasks fit. The refactor needs 27 percentage points and only 12 remain.](docs/assets/demo-schedule.png)
 

@@ -75,15 +75,26 @@ const inputDate = (iso: string | null) =>
         .slice(0, 16)
     : '';
 const fromInput = (value: string) => (value ? new Date(value).toISOString() : null);
-function countdown(value: string | null) {
-  if (!value) return '时间未知';
+function countdown(value: string | null, en: boolean) {
+  if (!value) return en ? 'Unknown' : '时间未知';
   const m = Math.max(0, Math.ceil((Date.parse(value) - Date.now()) / 60000));
-  if (m === 0) return '等待重新同步';
+  if (m === 0) return en ? 'Sync needed' : '等待重新同步';
+  if (en)
+    return m >= 1440
+      ? `${Math.floor(m / 1440)}d ${Math.floor((m % 1440) / 60)}h`
+      : `${Math.floor(m / 60)}h ${m % 60}m`;
   return m >= 1440
     ? `${Math.floor(m / 1440)} 天 ${Math.floor((m % 1440) / 60)} 小时`
     : `${Math.floor(m / 60)} 小时 ${m % 60} 分钟`;
 }
 const priorities = { must: '必做', should: '优先', could: '可延期' };
+const englishStatuses = {
+  queued: 'Queued',
+  running: 'Running',
+  paused: 'Paused',
+  review: 'Review',
+  done: 'Done',
+};
 const statuses = {
   queued: '排队中',
   running: '执行中',
@@ -100,7 +111,35 @@ const kinds = {
 };
 const scopes = { all: '全体用户', paid: '付费用户', unknown: '范围未知', limited: '部分用户' };
 
+const reasons: Record<string, string> = {
+  任务已验收: 'Accepted.',
+  '等待确认验收结果，完成前不启动同一任务': 'Review the result before restarting this task.',
+  '已保存断点；检查进度后点击恢复': 'Checkpoint saved. Check progress before resuming.',
+  '额度数据缺失、过期或窗口已到期，请同步后再安排': 'Sync current quota before scheduling.',
+  '优先收尾并完成验证，暂缓其他任务': 'Finish and verify this task first.',
+  '预计执行跨越额度窗口，等待恢复后重新评估':
+    'This task would cross the next reset. Reassess after the reset.',
+  '优先保障必做任务，已计入收尾预算': 'Required task. Includes the finishing reserve.',
+  使用你允许的临时重置机会预算: 'Uses your temporary reset budget.',
+  '预算充足，按截止时间安排': 'Fits the budget. Scheduled by deadline.',
+};
+
+function scheduleReason(text: string) {
+  return (
+    reasons[text] ??
+    text.replace(
+      /^本轮可用预算不足；需要 ([\d.]+) 个百分点，预留额度 ([\d.]+)%$/,
+      'Insufficient budget. Needs $1 pp with a $2% reserve.',
+    )
+  );
+}
+
 function App() {
+  const [en, setEn] = useState(() => localStorage.getItem('quotacraft.language') === 'en');
+  useEffect(() => {
+    document.documentElement.lang = en ? 'en' : 'zh-CN';
+    localStorage.setItem('quotacraft.language', en ? 'en' : 'zh');
+  }, [en]);
   const [state, setState] = useState<State | null>(null);
   const [tab, setTab] = useState<Tab>('plan');
   const [modal, setModal] = useState<Modal>(null);
@@ -238,17 +277,17 @@ function App() {
               <i />
             </span>
             <span>
-              QuotaCraft<small>每一份额度，都有安排</small>
+              QuotaCraft<small>{en ? 'Plan your quota' : '每一份额度，都有安排'}</small>
             </span>
           </a>
-          <div className="workspace-label">个人工作台</div>
-          <nav aria-label="主导航">
+          <div className="workspace-label">{en ? 'Workspace' : '个人工作台'}</div>
+          <nav aria-label={en ? 'Navigation' : '主导航'}>
             {(
               [
-                { id: 'plan', label: '任务与预算', icon: LayoutDashboard },
-                { id: 'signals', label: '重置信号', icon: Radio },
-                { id: 'history', label: '策略成绩单', icon: ListChecks },
-                { id: 'settings', label: '调度设置', icon: Settings2 },
+                { id: 'plan', label: en ? 'Schedule' : '任务与预算', icon: LayoutDashboard },
+                { id: 'signals', label: en ? 'Reset signals' : '重置信号', icon: Radio },
+                { id: 'history', label: en ? 'History' : '策略成绩单', icon: ListChecks },
+                { id: 'settings', label: en ? 'Settings' : '调度设置', icon: Settings2 },
               ] as const
             ).map((x) => (
               <button
@@ -265,11 +304,16 @@ function App() {
           <div className="sidebar-note">
             <div className="sidebar-note-head">
               <ShieldCheck size={16} strokeWidth={1.9} />
-              <strong>本地优先运行</strong>
+              <strong>{en ? 'Local first' : '本地优先运行'}</strong>
             </div>
-            <p>任务与额度记录保存在本地，连接 Codex 即可读取真实额度。</p>
+            <p>
+              {en
+                ? 'Tasks and quota history stay local. Connect Codex for live balances.'
+                : '任务与额度记录保存在本地，连接 Codex 即可读取真实额度。'}
+            </p>
             <div className="sidebar-status">
-              <span className="online-dot" aria-hidden="true" /> 本地服务已连接
+              <span className="online-dot" aria-hidden="true" />{' '}
+              {en ? 'Connected locally' : '本地服务已连接'}
             </div>
           </div>
           <div className="sidebar-footer">
@@ -281,32 +325,57 @@ function App() {
       <div className="workspace">
         <header className="topbar">
           <span className="breadcrumb">
-            工作台 <ChevronRight size={14} />
+            {en ? 'Dashboard' : '工作台'} <ChevronRight size={14} />
             <strong>
               {
                 {
-                  plan: '任务与预算',
-                  signals: '重置信号',
-                  history: '策略成绩单',
-                  settings: '调度设置',
+                  plan: en ? 'Schedule' : '任务与预算',
+                  signals: en ? 'Reset signals' : '重置信号',
+                  history: en ? 'History' : '策略成绩单',
+                  settings: en ? 'Settings' : '调度设置',
                 }[tab]
               }
             </strong>
           </span>
           <div className="top-actions">
+            <button className="small-button" type="button" onClick={() => setEn(!en)}>
+              {en ? '中文' : 'English'}
+            </button>
             <span
               className={`source-tag ${state.demo ? 'demo' : state.quota?.source === 'codex' ? 'live' : 'manual'}`}
             >
               {state.demo
-                ? '演示空间'
+                ? en
+                  ? 'Demo'
+                  : '演示空间'
                 : state.quota?.source === 'codex'
-                  ? 'Codex 已连接'
-                  : '手动规划'}
+                  ? en
+                    ? 'Codex connected'
+                    : 'Codex 已连接'
+                  : en
+                    ? 'Manual'
+                    : '手动规划'}
             </span>
             <button
               className="icon-button"
-              aria-label={theme === 'dark' ? '切换浅色模式' : '切换深色模式'}
-              title={theme === 'dark' ? '切换浅色模式' : '切换深色模式'}
+              aria-label={
+                theme === 'dark'
+                  ? en
+                    ? 'Light mode'
+                    : '切换浅色模式'
+                  : en
+                    ? 'Dark mode'
+                    : '切换深色模式'
+              }
+              title={
+                theme === 'dark'
+                  ? en
+                    ? 'Light mode'
+                    : '切换浅色模式'
+                  : en
+                    ? 'Dark mode'
+                    : '切换深色模式'
+              }
               onClick={toggleTheme}
             >
               {theme === 'dark' ? (
@@ -330,14 +399,21 @@ function App() {
             <div className="demo-banner">
               <Terminal size={16} />
               <span>
-                当前为独立演示空间，额度和任务均为示例。真实连接请运行 <code>npm start</code>。
+                {en
+                  ? 'Demo with sample tasks and quota. For live data run '
+                  : '当前为独立演示空间，额度和任务均为示例。真实连接请运行 '}
+                <code>npm start</code>
+                {en ? '.' : '。'}
               </span>
             </div>
           )}
           {error && (
             <div className="error-banner" role="alert">
               <span>{error}</span>
-              <button aria-label="关闭错误提示" onClick={() => setError('')}>
+              <button
+                aria-label={en ? 'Dismiss error' : '关闭错误提示'}
+                onClick={() => setError('')}
+              >
                 <X size={16} />
               </button>
             </div>
@@ -346,21 +422,25 @@ function App() {
             <>
               <div className="page-heading">
                 <div>
-                  <h1>把额度，留给重要的事。</h1>
-                  <p>先保障必须完成的任务，再安排值得推进的工作。</p>
+                  <h1>{en ? 'Plan your quota' : '把额度，留给重要的事。'}</h1>
+                  <p>
+                    {en
+                      ? 'Reserve enough for required work before scheduling other tasks.'
+                      : '先保障必须完成的任务，再安排值得推进的工作。'}
+                  </p>
                 </div>
                 <button className="primary" onClick={() => setModal({ type: 'task' })}>
-                  <Plus size={16} strokeWidth={2.2} /> 添加任务
+                  <Plus size={16} strokeWidth={2.2} /> {en ? 'Add task' : '添加任务'}
                 </button>
               </div>
               <div className="overview-grid">
                 <section className={`card budget-card state-${budgetHealth}`}>
                   <div className="section-top">
                     <h2>
-                      <Gauge size={17} strokeWidth={1.9} /> 本轮额度安排
+                      <Gauge size={17} strokeWidth={1.9} /> {en ? 'Current budget' : '本轮额度安排'}
                     </h2>
                     <button className="text-button" onClick={() => setModal({ type: 'quota' })}>
-                      录入额度 <ArrowRight size={14} />
+                      {en ? 'Enter quota' : '录入额度'} <ArrowRight size={14} />
                     </button>
                   </div>
                   {quotaUnavailable ? (
@@ -368,8 +448,12 @@ function App() {
                       <AlertTriangle size={17} />
                       <span>
                         {state.quota
-                          ? '上次读数已过期，预算计算已暂停。'
-                          : '尚未取得额度。同步 Codex 或录入额度后即可查看预算。'}
+                          ? en
+                            ? 'Quota reading expired. Scheduling is paused.'
+                            : '上次读数已过期，预算计算已暂停。'
+                          : en
+                            ? 'Sync Codex or enter your quota to see the budget.'
+                            : '尚未取得额度。同步 Codex 或录入额度后即可查看预算。'}
                       </span>
                     </div>
                   ) : (
@@ -377,14 +461,14 @@ function App() {
                       <div className="budget-values">
                         <div className="budget-hero">
                           <span className="metric-label">
-                            可安排预算
+                            {en ? 'Available budget' : '可安排预算'}
                             <span className={`budget-state-pill ${budgetHealth}`}>
                               {
                                 {
-                                  safe: '预算充裕',
-                                  tight: '余量偏紧',
-                                  depleted: '触及预留线',
-                                  stale: '待同步',
+                                  safe: en ? 'Healthy' : '预算充裕',
+                                  tight: en ? 'Tight' : '余量偏紧',
+                                  depleted: en ? 'At reserve' : '触及预留线',
+                                  stale: en ? 'Sync needed' : '待同步',
                                 }[budgetHealth]
                               }
                             </span>
@@ -396,16 +480,21 @@ function App() {
                         </div>
                         <div className="budget-support">
                           <div className="support-row">
-                            <span>最紧窗口剩余</span>
+                            <span>{en ? 'Lowest balance' : '最紧窗口剩余'}</span>
                             <b>{number(state.plan.remaining)}%</b>
                           </div>
                           <div className="support-row">
-                            <span>应急预留</span>
+                            <span>{en ? 'Reserve' : '应急预留'}</span>
                             <b>{state.policy.reservePercent}%</b>
                           </div>
                         </div>
                       </div>
-                      <div className="allocation-rail" aria-label="剩余、已安排和预留额度">
+                      <div
+                        className="allocation-rail"
+                        aria-label={
+                          en ? 'Remaining, allocated and reserved quota' : '剩余、已安排和预留额度'
+                        }
+                      >
                         <div
                           className="rail-used"
                           style={{ width: `${100 - state.plan.remaining}%` }}
@@ -432,23 +521,25 @@ function App() {
                       <div className="rail-legend">
                         <span>
                           <i className="used" />
-                          已用 {number(100 - state.plan.remaining)}%
+                          {en ? 'Used' : '已用'} {number(100 - state.plan.remaining)}%
                         </span>
                         <span>
                           <i className="planned" />
-                          已安排 {number(state.plan.allocated)} pp
+                          {en ? 'Allocated' : '已安排'} {number(state.plan.allocated)} pp
                         </span>
                         <span>
                           <i className="free" />
-                          未分配 {number(state.plan.unallocatedBudget)} pp
+                          {en ? 'Free' : '未分配'} {number(state.plan.unallocatedBudget)} pp
                         </span>
                         <span>
                           <i className="reserve" />
-                          预留 {state.policy.reservePercent}%
+                          {en ? 'Reserve' : '预留'} {state.policy.reservePercent}%
                         </span>
                       </div>
                       <p className="footnote">
-                        pp = 额度百分点。估计成本保守应用到每个窗口，并计入收尾预算。
+                        {en
+                          ? 'pp means percentage points. Estimates include finishing costs and apply to every window.'
+                          : 'pp = 额度百分点。估计成本保守应用到每个窗口，并计入收尾预算。'}
                       </p>
                     </>
                   )}
@@ -456,26 +547,44 @@ function App() {
                 <section className={`card reset-card ${state.plan.fresh ? '' : 'is-stale'}`}>
                   <div className="section-top">
                     <h2>
-                      <Clock3 size={17} strokeWidth={1.9} /> 下次周期恢复
+                      <Clock3 size={17} strokeWidth={1.9} /> {en ? 'Next reset' : '下次周期恢复'}
                     </h2>
                     <span className={`badge ${state.plan.fresh ? 'green' : 'amber'}`}>
-                      {state.plan.fresh ? '数据有效' : '需要同步'}
+                      {state.plan.fresh
+                        ? en
+                          ? 'Current'
+                          : '数据有效'
+                        : en
+                          ? 'Sync needed'
+                          : '需要同步'}
                     </span>
                   </div>
                   <div className="reset-main">
-                    <strong className="reset-countdown">{countdown(state.plan.nextResetAt)}</strong>
+                    <strong className="reset-countdown">
+                      {countdown(state.plan.nextResetAt, en)}
+                    </strong>
                     <p className="reset-time">{date(state.plan.nextResetAt)}</p>
                   </div>
                   <div className="reset-bottom">
                     <span>
-                      {state.quota ? `上次读取 ${date(state.quota.observedAt)}` : '尚无额度数据'}
+                      {state.quota
+                        ? `${en ? 'Last read' : '上次读取'} ${date(state.quota.observedAt)}`
+                        : en
+                          ? 'No quota yet'
+                          : '尚无额度数据'}
                     </span>
                     <button
                       className="text-button"
                       disabled={busy || state.demo}
-                      onClick={() => void act(() => api('/quota/refresh', {}), '额度已同步')}
+                      onClick={() =>
+                        void act(
+                          () => api('/quota/refresh', {}),
+                          en ? 'Quota synced' : '额度已同步',
+                        )
+                      }
                     >
-                      <RefreshCw size={13} className={busy ? 'spin' : ''} /> 同步 Codex
+                      <RefreshCw size={13} className={busy ? 'spin' : ''} />{' '}
+                      {en ? 'Sync Codex' : '同步 Codex'}
                     </button>
                   </div>
                 </section>
@@ -519,39 +628,60 @@ function App() {
                     <div className={`window-meter tone-${tone}`} key={w.id}>
                       <div className="window-meter-top">
                         <span className="window-name">{w.name}</span>
-                        <b className="window-pct">{number(remainingPct)}% 剩余</b>
+                        <b className="window-pct">
+                          {number(remainingPct)}% {en ? 'left' : '剩余'}
+                        </b>
                       </div>
                       <div className="thin-track">
                         <i style={{ width: `${remainingPct}%` }} />
                       </div>
-                      <small>窗口到期 · {countdown(w.resetsAt)}</small>
+                      <small>
+                        {en ? 'Reset' : '窗口到期'} · {countdown(w.resetsAt, en)}
+                      </small>
                     </div>
                   );
-                }) ?? <p className="empty-inline">录入额度，或连接 Codex 开始规划。</p>}
+                }) ?? (
+                  <p className="empty-inline">
+                    {en
+                      ? 'Enter quota or connect Codex to start.'
+                      : '录入额度，或连接 Codex 开始规划。'}
+                  </p>
+                )}
               </div>
               <section className="card queue-card">
                 <div className="section-top queue-heading">
                   <div>
                     <h2>
-                      任务安排 <span className="count">{active.length}</span>
+                      {en ? 'Task schedule' : '任务安排'}{' '}
+                      <span className="count">{active.length}</span>
                     </h2>
-                    <p>每一项安排，都有可检查的预算和理由。</p>
+                    <p>
+                      {en
+                        ? 'Review each task budget and decision.'
+                        : '每一项安排，都有可检查的预算和理由。'}
+                    </p>
                   </div>
-                  <span className="badge blue">{state.plan.readyCount} 项可开始</span>
+                  <span className="badge blue">
+                    {state.plan.readyCount} {en ? 'ready' : '项可开始'}
+                  </span>
                 </div>
                 <div className="task-table-head">
-                  <span>任务 / 项目</span>
-                  <span>截止时间</span>
-                  <span>执行预算</span>
-                  <span>安排</span>
+                  <span>{en ? 'Task / project' : '任务 / 项目'}</span>
+                  <span>{en ? 'Deadline' : '截止时间'}</span>
+                  <span>{en ? 'Budget' : '执行预算'}</span>
+                  <span>{en ? 'Decision' : '安排'}</span>
                 </div>
                 {!active.length && (
                   <div className="empty-state">
                     <Flag size={32} />
-                    <h3>先放进一件重要的事</h3>
-                    <p>填写截止时间和成本估计，系统会为它安排预算。</p>
+                    <h3>{en ? 'Add a task' : '先放进一件重要的事'}</h3>
+                    <p>
+                      {en
+                        ? 'Set a deadline and cost estimate to schedule work.'
+                        : '填写截止时间和成本估计，系统会为它安排预算。'}
+                    </p>
                     <button onClick={() => setModal({ type: 'task' })}>
-                      <Plus size={16} /> 添加第一个任务
+                      <Plus size={16} /> {en ? 'Add first task' : '添加第一个任务'}
                     </button>
                   </div>
                 )}
@@ -576,20 +706,28 @@ function App() {
                             <div className="task-meta">
                               <span className="task-project">{task.project}</span>
                               <span className={`priority ${task.priority}`}>
-                                {priorities[task.priority]}
+                                {
+                                  (en
+                                    ? { must: 'Required', should: 'Priority', could: 'Optional' }
+                                    : priorities)[task.priority]
+                                }
                               </span>
-                              <span className="task-status-label">{statuses[task.status]}</span>
+                              <span className="task-status-label">
+                                {(en ? englishStatuses : statuses)[task.status]}
+                              </span>
                             </div>
-                            <p className="task-reason">{d.reason}</p>
+                            <p className="task-reason">
+                              {en ? scheduleReason(d.reason) : d.reason}
+                            </p>
                           </div>
                         </div>
                         <div className="task-deadline">
                           <span className={task.deadline ? 'deadline-date' : 'deadline-flex'}>
-                            {task.deadline ? date(task.deadline) : '可灵活安排'}
+                            {task.deadline ? date(task.deadline) : en ? 'Flexible' : '可灵活安排'}
                           </span>
                           {d.deadlineRisk && (
                             <span className="risk-label">
-                              <AlertTriangle size={12} /> 截止时间有风险
+                              <AlertTriangle size={12} /> {en ? 'At risk' : '截止时间有风险'}
                             </span>
                           )}
                         </div>
@@ -598,14 +736,22 @@ function App() {
                             {number(task.estimateHigh + task.finishReserve)} <small>pp</small>
                           </b>
                           <div className="task-cost-meta">
-                            <span>含收尾 {task.finishReserve} pp</span>
                             <span>
-                              {task.minutes} 分钟 ·{' '}
+                              {en ? 'Finish reserve' : '含收尾'} {task.finishReserve} pp
+                            </span>
+                            <span>
+                              {task.minutes} {en ? 'min' : '分钟'} ·{' '}
                               {task.quality === 'high'
-                                ? '高质量'
+                                ? en
+                                  ? 'Quality'
+                                  : '高质量'
                                 : task.quality === 'economy'
-                                  ? '轻量'
-                                  : '均衡'}
+                                  ? en
+                                    ? 'Light'
+                                    : '轻量'
+                                  : en
+                                    ? 'Balanced'
+                                    : '均衡'}
                             </span>
                           </div>
                         </div>
@@ -615,11 +761,11 @@ function App() {
                           >
                             {
                               {
-                                ready: '可开始',
-                                wait: '暂缓',
-                                finish: '优先收尾',
-                                review: '待验收',
-                                done: '完成',
+                                ready: en ? 'Ready' : '可开始',
+                                wait: en ? 'Wait' : '暂缓',
+                                finish: en ? 'Finish first' : '优先收尾',
+                                review: en ? 'Review' : '待验收',
+                                done: en ? 'Done' : '完成',
                               }[d.action]
                             }
                           </span>
@@ -629,20 +775,26 @@ function App() {
                                 className="small-button"
                                 disabled={busy}
                                 onClick={() =>
-                                  void act(() => api(`/tasks/${task.id}/resume`, {}), '已恢复排队')
+                                  void act(
+                                    () => api(`/tasks/${task.id}/resume`, {}),
+                                    en ? 'Queued again' : '已恢复排队',
+                                  )
                                 }
                               >
-                                <Play size={13} /> 恢复
+                                <Play size={13} /> {en ? 'Resume' : '恢复'}
                               </button>
                             ) : task.status === 'running' ? (
                               <button
                                 className="small-button"
                                 disabled={busy}
                                 onClick={() =>
-                                  void act(() => api(`/tasks/${task.id}/pause`, {}), '已请求暂停')
+                                  void act(
+                                    () => api(`/tasks/${task.id}/pause`, {}),
+                                    en ? 'Pause requested' : '已请求暂停',
+                                  )
                                 }
                               >
-                                <Pause size={13} /> 暂停
+                                <Pause size={13} /> {en ? 'Pause' : '暂停'}
                               </button>
                             ) : task.status === 'review' ? (
                               <button
@@ -651,11 +803,11 @@ function App() {
                                 onClick={() =>
                                   void act(
                                     () => api(`/tasks/${task.id}/review`, { accepted: true }),
-                                    '已记录验收通过',
+                                    en ? 'Accepted' : '已记录验收通过',
                                   )
                                 }
                               >
-                                <Check size={13} /> 验收通过
+                                <Check size={13} /> {en ? 'Accept' : '验收通过'}
                               </button>
                             ) : (
                               <button
@@ -663,19 +815,26 @@ function App() {
                                 disabled={busy || d.action !== 'ready' || !state.executionEnabled}
                                 title={
                                   !state.executionEnabled
-                                    ? '启动时设置 QUOTACRAFT_ALLOW_EXEC=1 后可执行'
+                                    ? en
+                                      ? 'Execution is off. Restart in normal mode with QUOTACRAFT_ALLOW_EXEC=1 to enable it.'
+                                      : '启动时设置 QUOTACRAFT_ALLOW_EXEC=1 后可执行'
                                     : ''
                                 }
                                 onClick={() =>
-                                  void act(() => api(`/tasks/${task.id}/start`, {}), '任务已启动')
+                                  void act(
+                                    () => api(`/tasks/${task.id}/start`, {}),
+                                    en ? 'Task started' : '任务已启动',
+                                  )
                                 }
                               >
-                                <Play size={13} /> 执行
+                                <Play size={13} /> {en ? 'Run' : '执行'}
                               </button>
                             )}
                             <button
                               className="icon-button compact"
-                              aria-label={`保存 ${task.title} 的断点`}
+                              aria-label={
+                                en ? `Checkpoint: ${task.title}` : `保存 ${task.title} 的断点`
+                              }
                               onClick={() => setModal({ type: 'checkpoint', task })}
                             >
                               <Save size={15} />
@@ -686,7 +845,10 @@ function App() {
                     );
                   })}
                 <div className="queue-footer">
-                  <ShieldCheck size={16} /> 任务串行执行；更换档位在任务边界生效，验收要求由你决定。
+                  <ShieldCheck size={16} />{' '}
+                  {en
+                    ? 'Tasks run one at a time. Tier changes apply between tasks. You review each result.'
+                    : '任务串行执行；更换档位在任务边界生效，验收要求由你决定。'}
                 </div>
               </section>
               <div className="bottom-grid">
@@ -957,23 +1119,35 @@ function App() {
             <>
               <div className="page-heading">
                 <div>
-                  <h1>额度怎么用，由你决定。</h1>
-                  <p>保留应急余量，选择任务档位，在明确边界内自动推进。</p>
+                  <h1>{en ? 'Scheduling settings' : '额度怎么用，由你决定。'}</h1>
+                  <p>
+                    {en
+                      ? 'Choose the reserve, model tiers and execution limits.'
+                      : '保留应急余量，选择任务档位，在明确边界内自动推进。'}
+                  </p>
                 </div>
               </div>
               <SettingsForm
+                en={en}
                 state={state}
                 busy={busy}
                 save={async (p) => {
-                  await act(() => api('/policy', p, 'PUT'), '调度设置已保存');
+                  await act(
+                    () => api('/policy', p, 'PUT'),
+                    en ? 'Settings saved' : '调度设置已保存',
+                  );
                 }}
               />
               <section className="card settings-card">
-                <h2>通知与数据</h2>
+                <h2>{en ? 'Notifications and data' : '通知与数据'}</h2>
                 <div className="setting-row">
                   <div>
-                    <strong>浏览器提醒</strong>
-                    <p>页面打开时接收额度恢复、重置公告和任务结束提醒。</p>
+                    <strong>{en ? 'Browser alerts' : '浏览器提醒'}</strong>
+                    <p>
+                      {en
+                        ? 'Keep the page open to receive reset and task alerts.'
+                        : '页面打开时接收额度恢复、重置公告和任务结束提醒。'}
+                    </p>
                   </div>
                   <button
                     onClick={() =>
@@ -983,23 +1157,35 @@ function App() {
                         : void enableNotifications()
                     }
                   >
-                    {notifications ? '关闭提醒' : '开启提醒'}
+                    {notifications
+                      ? en
+                        ? 'Disable alerts'
+                        : '关闭提醒'
+                      : en
+                        ? 'Enable alerts'
+                        : '开启提醒'}
                   </button>
                 </div>
                 <div className="setting-row">
                   <div>
-                    <strong>导出记录</strong>
-                    <p>导出任务、信号和调度记录。数据始终保存在这台电脑上。</p>
+                    <strong>{en ? 'Export history' : '导出记录'}</strong>
+                    <p>
+                      {en
+                        ? 'Export tasks, signals and history locally.'
+                        : '导出任务、信号和调度记录。数据始终保存在这台电脑上。'}
+                    </p>
                   </div>
                   <button onClick={() => void download()}>
-                    <ArrowDownToLine size={16} /> 导出 JSON
+                    <ArrowDownToLine size={16} /> {en ? 'Export JSON' : '导出 JSON'}
                   </button>
                 </div>
               </section>
               <section className="card settings-card">
-                <h2>连接 Codex / MCP</h2>
+                <h2>{en ? 'Connect Codex / MCP' : '连接 Codex / MCP'}</h2>
                 <p className="muted">
-                  使用已登录的 Codex CLI 读取额度。自动执行需设置环境变量后重新启动：
+                  {en
+                    ? 'Sign in to the Codex CLI to read quota. To allow execution, set this variable and restart.'
+                    : '使用已登录的 Codex CLI 读取额度。自动执行需设置环境变量后重新启动：'}
                 </p>
                 <pre>QUOTACRAFT_ALLOW_EXEC=1 npm start</pre>
                 <p className="muted">
@@ -1043,6 +1229,7 @@ function App() {
         >
           {modal.type === 'task' && (
             <TaskForm
+              en={en}
               task={modal.task}
               busy={busy}
               save={async (input) => {
@@ -1212,11 +1399,13 @@ function Dialog({
   );
 }
 function TaskForm({
+  en,
   task,
   busy,
   save,
   remove,
 }: {
+  en: boolean;
   task?: Task;
   busy: boolean;
   save: (t: TaskInput) => Promise<void>;
@@ -1355,11 +1544,11 @@ function TaskForm({
           执行配置 <span>开启自动执行前填写</span>
         </summary>
         <label>
-          绝对工作目录
+          {en ? "Workspace (absolute path)" : "绝对工作目录"}
           <input
             value={form.workspace}
             onChange={(e) => change('workspace', e.target.value)}
-            placeholder="F:\Workspace\my-project"
+            placeholder={en ? 'Enter the full path of your project folder' : '请输入项目文件夹的完整路径'}
           />
         </label>
         <label>
@@ -1637,10 +1826,12 @@ function CheckpointForm({
   );
 }
 function SettingsForm({
+  en,
   state,
   busy,
   save,
 }: {
+  en: boolean;
   state: State;
   busy: boolean;
   save: (p: Policy) => Promise<void>;
@@ -1655,15 +1846,19 @@ function SettingsForm({
         void save(form);
       }}
     >
-      <h2>预算与执行边界</h2>
+      <h2>{en ? 'Budget and execution' : '预算与执行边界'}</h2>
       <div className="setting-row">
         <div>
-          <strong>应急预留</strong>
-          <p>每个已暴露窗口都保留这部分额度。</p>
+          <strong>{en ? 'Reserve' : '应急预留'}</strong>
+          <p>
+            {en
+              ? 'Keep this reserve in each available window.'
+              : '每个已暴露窗口都保留这部分额度。'}
+          </p>
         </div>
         <label className="inline-number">
           <input
-            aria-label="应急预留百分比"
+            aria-label={en ? 'Reserve percentage' : '应急预留百分比'}
             type="number"
             min={0}
             max={80}
@@ -1676,16 +1871,20 @@ function SettingsForm({
       </div>
       <div className="setting-row">
         <div>
-          <strong>自动推进任务队列</strong>
+          <strong>{en ? 'Run queue automatically' : '自动推进任务队列'}</strong>
           <p>
             {state.executionEnabled
-              ? '仅执行你创建的任务，串行运行，结束后等待验收。'
-              : '需先设置 QUOTACRAFT_ALLOW_EXEC=1 并重启正常模式。'}
+              ? en
+                ? 'Run only tasks you created, one at a time, then wait for review.'
+                : '仅执行你创建的任务，串行运行，结束后等待验收。'
+              : en
+                ? 'Off. Set QUOTACRAFT_ALLOW_EXEC=1 and restart in normal mode first.'
+                : '需先设置 QUOTACRAFT_ALLOW_EXEC=1 并重启正常模式。'}
           </p>
         </div>
         <input
           type="checkbox"
-          aria-label="自动推进任务队列"
+          aria-label={en ? 'Run queue automatically' : '自动推进任务队列'}
           disabled={!state.executionEnabled}
           checked={form.autoRun}
           onChange={(e) => change('autoRun', e.target.checked)}
@@ -1693,19 +1892,23 @@ function SettingsForm({
       </div>
       <div className="setting-row">
         <div>
-          <strong>临时重置机会预算</strong>
-          <p>仅在明确全体重置预告后，允许可延期任务使用少量预留额度。</p>
+          <strong>{en ? 'Temporary reset budget' : '临时重置机会预算'}</strong>
+          <p>
+            {en
+              ? 'Release a limited reserve for optional work only after a confirmed global reset announcement.'
+              : '仅在明确全体重置预告后，允许可延期任务使用少量预留额度。'}
+          </p>
         </div>
         <input
           type="checkbox"
-          aria-label="临时重置机会预算"
+          aria-label={en ? 'Temporary reset budget' : '临时重置机会预算'}
           checked={form.opportunistic}
           onChange={(e) => change('opportunistic', e.target.checked)}
         />
       </div>
       {form.opportunistic && (
         <label>
-          最多释放的机会预算（pp）
+          {en ? 'Maximum release (pp)' : '最多释放的机会预算（pp）'}
           <input
             type="number"
             min={0}
@@ -1717,7 +1920,7 @@ function SettingsForm({
       )}
       <div className="form-grid">
         <label>
-          数据有效期（分钟）
+          {en ? 'Reading lifetime (minutes)' : '数据有效期（分钟）'}
           <input
             required
             type="number"
@@ -1728,13 +1931,15 @@ function SettingsForm({
           />
         </label>
       </div>
-      <h2 className="settings-subheading">任务模型档位</h2>
+      <h2 className="settings-subheading">{en ? 'Model tiers' : '任务模型档位'}</h2>
       <p className="form-help">
-        填写账号可用的模型 ID。高质量任务保留高推理档位；不因额度低而偷偷降档。
+        {en
+          ? 'Use model IDs available to your account. Quality tasks keep high reasoning when quota runs low.'
+          : '填写账号可用的模型 ID。高质量任务保留高推理档位；不因额度低而偷偷降档。'}
       </p>
       <div className="form-grid three">
         <label>
-          高质量
+          {en ? 'Quality' : '高质量'}
           <input
             required
             value={form.modelHigh}
@@ -1742,7 +1947,7 @@ function SettingsForm({
           />
         </label>
         <label>
-          均衡
+          {en ? 'Balanced' : '均衡'}
           <input
             required
             value={form.modelBalanced}
@@ -1750,7 +1955,7 @@ function SettingsForm({
           />
         </label>
         <label>
-          轻量
+          {en ? 'Light' : '轻量'}
           <input
             required
             value={form.modelEconomy}
@@ -1760,7 +1965,7 @@ function SettingsForm({
       </div>
       <div className="form-footer">
         <button type="submit" className="primary" disabled={busy}>
-          <Save size={16} /> 保存设置
+          <Save size={16} /> {en ? 'Save settings' : '保存设置'}
         </button>
       </div>
     </form>
