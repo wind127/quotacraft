@@ -38,6 +38,8 @@ Open [the dashboard](http://127.0.0.1:4318) and check that [health](http://127.0
 
 [Full desktop dashboard](docs/assets/dashboard-desktop.png) · [Mobile view (25 pp reserved)](docs/assets/dashboard-mobile.png)
 
+<a id="personal-setup"></a>
+
 ## Connect Codex
 
 Only continue if you want to read your own quota. Stop the demo with Ctrl+C. Install the [Codex CLI](https://developers.openai.com/codex/cli/) and sign in with your ChatGPT subscription. No OpenAI API key is needed. Leave task execution off and reuse your existing data directory.
