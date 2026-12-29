@@ -34,6 +34,7 @@ export function forecast(signals: Signal[], now: number) {
         s.origin !== 'demo' &&
         s.resetAt &&
         Date.parse(s.resetAt) > now &&
+        Date.parse(s.knownAt) <= now &&
         now - Date.parse(s.knownAt) < 7 * 86400_000,
     )
     .sort((a, b) => Date.parse(b.knownAt) - Date.parse(a.knownAt))[0];
@@ -77,6 +78,7 @@ export function makePlan(
       s.resetAt &&
       Date.parse(s.resetAt) > now &&
       Date.parse(s.resetAt) - now < 24 * 3600_000 &&
+      Date.parse(s.knownAt) <= now &&
       now - Date.parse(s.knownAt) < 7 * 86400_000,
   );
   // Speculative forecasts never expand the budget. Announcements can only release an explicitly opted-in slice.

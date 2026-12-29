@@ -285,3 +285,12 @@ describe('honest public reset forecasting', () => {
     ).toBe('announced');
   });
 });
+
+it('does not spend reserves before an announcement becomes known', () => {
+  const future = signal({ knownAt: iso(60_000) });
+  expect(forecast([future], now).announcedAt).toBeNull();
+  const policy = { ...defaultPolicy, opportunistic: true, opportunityPercent: 5 };
+  const tasks = [task('optional', { estimateHigh: 12, finishReserve: 0, priority: 'could' })];
+  expect(makePlan(tasks, quota(70), policy, [future], now).readyCount).toBe(0);
+  expect(makePlan(tasks, quota(70), policy, [future], now + 60_000).readyCount).toBe(1);
+});
