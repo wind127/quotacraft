@@ -1544,11 +1544,13 @@ function TaskForm({
           执行配置 <span>开启自动执行前填写</span>
         </summary>
         <label>
-          {en ? "Workspace (absolute path)" : "绝对工作目录"}
+          {en ? 'Workspace (absolute path)' : '绝对工作目录'}
           <input
             value={form.workspace}
             onChange={(e) => change('workspace', e.target.value)}
-            placeholder={en ? 'Enter the full path of your project folder' : '请输入项目文件夹的完整路径'}
+            placeholder={
+              en ? 'Enter the full path of your project folder' : '请输入项目文件夹的完整路径'
+            }
           />
         </label>
         <label>

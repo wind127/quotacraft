@@ -14,29 +14,30 @@ export function classifyPost(
       ? 'paid'
       : 'unknown';
   const banked = /banked|reset credit|bank.*reset/i.test(text);
-  const negated =
-    /no reset|not reset|won't.*reset|will not.*reset|not.*resetting|haven't.*reset|never.*reset/i.test(
-      text,
-    );
+  const negated = /\b(?:no|not|cannot|can['’]t|won['’]t|haven['’]t|never)\b.*\breset/i.test(text);
+  const planned = /\b(?:will|going to|scheduled)\b|['’]ll\b/i.test(text);
+  const uncertain = /\?|\b(?:may|might|could|possibly|if)\b/i.test(text);
+  // Only explicit absolute timestamps are actionable. "Tomorrow" or "soon" remains a hint.
+  const stamp = text.match(
+    /\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})/,
+  )?.[0];
+  const resetAt =
+    stamp && Number.isFinite(Date.parse(stamp)) ? new Date(stamp).toISOString() : null;
+  const future = resetAt !== null && Date.parse(resetAt) > Date.parse(createdAt);
+  const affirmative = !negated && !uncertain;
+  const announced = affirmative && planned && future && /\breset(?:s|ting)?\b/i.test(text);
   const confirmed =
-    !negated &&
+    affirmative &&
+    !planned &&
+    !future &&
+    !/\b(?:soon|tomorrow)\b/i.test(text) &&
     /(?:just|have|has) (?:been )?reset|reset (?:your|everyone|all).*limits|limits (?:are|have been) reset/i.test(
       text,
     );
-  // Only explicit absolute timestamps are actionable. "Tomorrow" or "soon" remains a hint.
-  const stamp = text.match(/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?(?:Z|[+-]\d{2}:\d{2})/)?.[0];
-  const resetAt =
-    stamp && Number.isFinite(Date.parse(stamp)) ? new Date(stamp).toISOString() : null;
   return {
     id: `x:${id}`,
     title: text.slice(0, 160),
-    kind: banked
-      ? 'banked'
-      : confirmed
-        ? 'confirmed'
-        : !negated && resetAt && /will|going to|scheduled/i.test(text)
-          ? 'announced'
-          : 'hint',
+    kind: banked ? 'banked' : confirmed ? 'confirmed' : announced ? 'announced' : 'hint',
     occurredAt: createdAt,
     knownAt: now,
     resetAt,

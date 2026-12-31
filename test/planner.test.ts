@@ -61,6 +61,19 @@ function signal(patch: Partial<Signal> = {}): Signal {
   };
 }
 describe('deadline-aware multi-window scheduling', () => {
+  it('accepts an exact fractional budget without rounding up a genuine shortfall', () => {
+    const work = [task('tiny', { estimateLow: 0.1, estimateHigh: 0.1, finishReserve: 0 })];
+    expect(makePlan(work, quota(79.9), defaultPolicy, [], now)).toMatchObject({
+      readyCount: 1,
+      unallocatedBudget: 0,
+    });
+    expect(makePlan(work, quota(79.9001), defaultPolicy, [], now).readyCount).toBe(0);
+    const optional = [{ ...work[0]!, priority: 'could' as const }];
+    expect(
+      makePlan(optional, quota(84.9), { ...defaultPolicy, opportunistic: true }, [signal()], now)
+        .readyCount,
+    ).toBe(1);
+  });
   it('prioritizes must-do work and its verification reserve over cheap optional tasks', () => {
     const plan = makePlan(
       [
@@ -171,6 +184,39 @@ describe('deadline-aware multi-window scheduling', () => {
     expect(plan.allocated).toBeLessThanOrEqual(15);
     expect(plan.decisions.some((d) => d.opportunity)).toBe(true);
   });
+  it('only releases the part of the reserve still present in the tightest window', () => {
+    const policy = { ...defaultPolicy, opportunistic: true, opportunityPercent: 5 };
+    const optional = task('optional', { priority: 'could', estimateHigh: 3, finishReserve: 0 });
+    for (const remaining of [0, 2, 15, 17, 18, 20, 25]) {
+      const q = quota();
+      q.windows.push({ ...q.windows[0], id: 'short', usedPercent: 100 - remaining });
+      const plan = makePlan([optional], q, policy, [signal()], now);
+      expect(plan.readyCount).toBe(remaining >= 18 ? 1 : 0);
+      expect(plan.allocated).toBeLessThanOrEqual(Math.max(0, remaining - 15));
+    }
+  });
+  it('charges running work before offering the remaining reserve to queued tasks', () => {
+    const policy = { ...defaultPolicy, opportunistic: true, opportunityPercent: 5 };
+    const optional = task('optional', { priority: 'could', estimateHigh: 3, finishReserve: 0 });
+    const running = task('running', { status: 'running', finishReserve: 8 });
+    const plan = makePlan([optional, running], quota(75), policy, [signal()], now);
+    expect(plan.decisions.map((d) => d.action)).toEqual(['finish', 'wait']);
+    expect(plan.allocated).toBe(8);
+    expect(makePlan([optional, running], quota(74), policy, [signal()], now).readyCount).toBe(1);
+  });
+  it('accounts for execution time after a reset when warning about a missed deadline', () => {
+    for (const used of [10, 100]) {
+      const q = quota(used);
+      q.windows[0].resetsAt = iso(10 * 60_000);
+      const work = [
+        task('late', { deadline: iso(39 * 60_000) }),
+        task('fits', { deadline: iso(40 * 60_000) }),
+      ];
+      const plan = makePlan(work, q, defaultPolicy, [], now);
+      expect(plan.decisions.map((d) => d.action)).toEqual(['wait', 'wait']);
+      expect(plan.decisions.map((d) => d.deadlineRisk)).toEqual([true, false]);
+    }
+  });
   it('preserves high quality model and effort', () => {
     const d = makePlan([task('a', { quality: 'high' })], quota(70), defaultPolicy, [], now)
       .decisions[0];
@@ -253,6 +299,20 @@ describe('honest public reset forecasting', () => {
     );
     expect(f.sampleCount).toBe(0);
   });
+  it('excludes restricted and future announcements from the global reset forecast', () => {
+    for (const s of [
+      signal({ scope: 'limited' }),
+      signal({ scope: 'unknown' }),
+      signal({ scope: 'paid' }),
+      signal({ occurredAt: iso(60_000) }),
+    ]) {
+      expect(forecast([s], now).announcedAt).toBeNull();
+      const policy = { ...defaultPolicy, opportunistic: true };
+      const work = [task('optional', { priority: 'could', estimateHigh: 3, finishReserve: 0 })];
+      expect(makePlan(work, quota(80), policy, [s], now).readyCount).toBe(0);
+    }
+    expect(forecast([signal()], now).announcedAt).toBe(iso(3600_000));
+  });
   it('produces monotone smoothed estimates from sufficient conditional history', () => {
     const s = Array.from({ length: 14 }, (_, i) =>
       signal({
@@ -267,6 +327,38 @@ describe('honest public reset forecasting', () => {
     expect(f.probability24h!).toBeLessThanOrEqual(f.probability72h!);
     expect(f.probability72h!).toBeLessThanOrEqual(f.probability7d!);
     expect(f.probability7d!).toBeLessThan(1);
+  });
+  it('does not count future resets as observed events or spend on unrelated announcements', () => {
+    const stamp = iso(3600_000);
+    const announced = classifyPost(
+      '1',
+      `We will reset everyone's limits at ${stamp}`,
+      iso(),
+      iso(),
+    )!;
+    expect(announced.kind).toBe('announced');
+    expect(forecast([announced], now)).toMatchObject({ lastResetAt: null, announcedAt: stamp });
+    expect(classifyPost('2', "We just reset everyone's limits", iso(), iso())?.kind).toBe(
+      'confirmed',
+    );
+    for (const text of [
+      'We will reset your limits tomorrow',
+      "We'll reset everyone's limits soon",
+      `Will you reset everyone's limits at ${stamp}?`,
+      `We will increase the credit limit for everyone at ${stamp}`,
+      `No limits will reset for all users at ${stamp}`,
+      `We reset everyone's limits at ${stamp}`,
+      'We cannot reset your limits',
+      'Can you reset our limits?',
+    ]) {
+      const s = classifyPost('3', text, iso(), iso())!;
+      expect(s.kind).toBe('hint');
+      expect(forecast([s], now).lastResetAt).toBeNull();
+      expect(
+        makePlan([], quota(80), { ...defaultPolicy, opportunistic: true }, [s], now)
+          .opportunityBudget,
+      ).toBe(0);
+    }
   });
   it('keeps vague or negative statements out of confirmed/actionable announcements', () => {
     for (const text of [

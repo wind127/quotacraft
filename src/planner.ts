@@ -10,6 +10,19 @@ export function isFresh(q: QuotaSnapshot | null, policy: Policy, now: number) {
   );
 }
 
+function isGlobalAnnouncement(s: Signal, now: number): s is Signal & { resetAt: string } {
+  return (
+    s.kind === 'announced' &&
+    s.scope === 'all' &&
+    s.origin !== 'demo' &&
+    s.resetAt !== null &&
+    Date.parse(s.resetAt) > now &&
+    Date.parse(s.occurredAt) <= now &&
+    Date.parse(s.knownAt) <= now &&
+    now - Date.parse(s.knownAt) < 7 * 86400_000
+  );
+}
+
 export function forecast(signals: Signal[], now: number) {
   // One event per 12h cluster: multiple posts about the same rollout are not extra resets.
   const events = signals
@@ -28,15 +41,7 @@ export function forecast(signals: Signal[], now: number) {
     if (!dates.length || t - dates.at(-1)! > 12 * 3600_000) dates.push(t);
   }
   const announcement = signals
-    .filter(
-      (s) =>
-        s.kind === 'announced' &&
-        s.origin !== 'demo' &&
-        s.resetAt &&
-        Date.parse(s.resetAt) > now &&
-        Date.parse(s.knownAt) <= now &&
-        now - Date.parse(s.knownAt) < 7 * 86400_000,
-    )
+    .filter((s) => isGlobalAnnouncement(s, now))
     .sort((a, b) => Date.parse(b.knownAt) - Date.parse(a.knownAt))[0];
   const gaps = dates.slice(1).map((t, i) => (t - dates[i]) / 86400_000);
   const age = dates.length ? (now - dates.at(-1)!) / 86400_000 : 0;
@@ -59,6 +64,13 @@ export function forecast(signals: Signal[], now: number) {
   };
 }
 
+// All amounts are percentage points. Ignore floating-point residue at a budget boundary
+// (for instance, 100 - 79.9 - 20 is slightly less than 0.1).
+function positiveDifference(a: number, b: number) {
+  const difference = a - b;
+  return difference > 1e-10 ? difference : 0;
+}
+
 export function makePlan(
   tasks: Task[],
   q: QuotaSnapshot | null,
@@ -68,25 +80,22 @@ export function makePlan(
 ) {
   const fresh = isFresh(q, policy, now);
   const remaining = q?.windows.length ? Math.min(...q.windows.map((w) => 100 - w.usedPercent)) : 0;
-  let budget = Math.max(0, remaining - policy.reservePercent);
+  let budget = positiveDifference(remaining, policy.reservePercent);
   const initialBudget = budget;
   const upcoming = signals.some(
-    (s) =>
-      s.kind === 'announced' &&
-      s.origin !== 'demo' &&
-      s.scope === 'all' &&
-      s.resetAt &&
-      Date.parse(s.resetAt) > now &&
-      Date.parse(s.resetAt) - now < 24 * 3600_000 &&
-      Date.parse(s.knownAt) <= now &&
-      now - Date.parse(s.knownAt) < 7 * 86400_000,
+    (s) => isGlobalAnnouncement(s, now) && Date.parse(s.resetAt) - now < 24 * 3600_000,
   );
-  // Speculative forecasts never expand the budget. Announcements can only release an explicitly opted-in slice.
-  const opportunity =
-    policy.opportunistic && upcoming
+  // An announcement can lower the protected floor, never replenish a depleted window.
+  const release =
+    fresh && policy.opportunistic && upcoming
       ? Math.min(policy.opportunityPercent, policy.reservePercent)
       : 0;
+  const protectedReserve = policy.reservePercent - release;
+  const opportunity = Math.min(release, positiveDifference(remaining, protectedReserve));
   let opportunityBudget = opportunity;
+  const boundary = Math.min(
+    ...(q?.windows.map((w) => (w.resetsAt ? Date.parse(w.resetsAt) : Infinity)) ?? [Infinity]),
+  );
   let cursor = now;
   const rank = { must: 0, should: 1, could: 2 };
   const ordered = [...tasks].sort((a, b) => {
@@ -133,8 +142,10 @@ export function makePlan(
           task.deadline && Date.parse(task.deadline) <= now + task.minutes * 60_000,
         ),
       };
+    const extra = positiveDifference(cost, budget);
     if (task.status === 'running') {
-      budget = Math.max(0, budget - cost);
+      opportunityBudget = positiveDifference(opportunityBudget, extra);
+      budget = positiveDifference(budget, cost);
       cursor += task.minutes * 60_000;
       return {
         ...d,
@@ -142,32 +153,32 @@ export function makePlan(
         reason: '优先收尾并完成验证，暂缓其他任务',
         startsAt: new Date(now).toISOString(),
         projectedFinish: new Date(cursor).toISOString(),
+        deadlineRisk: Boolean(task.deadline && cursor > Date.parse(task.deadline)),
       };
     }
     const finish = cursor + task.minutes * 60_000;
-    const boundary = Math.min(
-      ...(q?.windows.map((w) => (w.resetsAt ? Date.parse(w.resetsAt) : Infinity)) ?? [Infinity]),
+    const deadlineRiskAfterReset = Boolean(
+      task.deadline &&
+      Math.max(cursor, boundary) + task.minutes * 60_000 > Date.parse(task.deadline),
     );
-    const extra = Math.max(0, cost - budget);
-    const canUseOpportunity = task.priority === 'could' && extra > 0 && extra <= opportunityBudget;
-    if (cost > budget && !canUseOpportunity) {
+    const canUseOpportunity =
+      task.priority === 'could' && extra > 0 && positiveDifference(extra, opportunityBudget) === 0;
+    if (extra > 0 && !canUseOpportunity) {
       d.reason = `本轮可用预算不足；需要 ${cost.toFixed(1)} 个百分点，预留额度 ${policy.reservePercent}%`;
-      d.deadlineRisk = Boolean(
-        task.deadline && (boundary > Date.parse(task.deadline) || !Number.isFinite(boundary)),
-      );
+      d.deadlineRisk = deadlineRiskAfterReset;
       return d;
     }
     if (finish >= boundary)
       return {
         ...d,
         reason: '预计执行跨越额度窗口，等待恢复后重新评估',
-        deadlineRisk: Boolean(task.deadline && boundary >= Date.parse(task.deadline)),
+        deadlineRisk: deadlineRiskAfterReset,
       };
     if (canUseOpportunity) {
-      opportunityBudget -= extra;
+      opportunityBudget = positiveDifference(opportunityBudget, extra);
       budget = 0;
       d.opportunity = true;
-    } else budget -= cost;
+    } else budget = positiveDifference(budget, cost);
     d.action = 'ready';
     d.reason =
       task.priority === 'must'

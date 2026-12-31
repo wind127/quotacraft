@@ -116,13 +116,13 @@ Seven stdio tools: `quota_status`, `task_create`, `task_preflight`, `task_checkp
 
 This app does not auto-load `.env` (`.env.example` is documentation only). Run one Web server per data directory.
 
-| Variable | Default | Purpose |
-| --- | --- | --- |
-| `QUOTACRAFT_PORT` | `4318` | Local dashboard port |
-| `QUOTACRAFT_DATA_DIR` | `~/.quotacraft` | Private SQLite data directory |
-| `QUOTACRAFT_ALLOW_EXEC` | `0` | Opt-in flag to allow spawning `codex exec` tasks |
-| `QUOTACRAFT_CODEX_BIN` | Auto-detected | Absolute path to Codex executable or `bin/codex.js` |
-| `X_BEARER_TOKEN` | Unset | Optional official X API token for public reset signals (may incur fees) |
+| Variable                | Default         | Purpose                                                                 |
+| ----------------------- | --------------- | ----------------------------------------------------------------------- |
+| `QUOTACRAFT_PORT`       | `4318`          | Local dashboard port                                                    |
+| `QUOTACRAFT_DATA_DIR`   | `~/.quotacraft` | Private SQLite data directory                                           |
+| `QUOTACRAFT_ALLOW_EXEC` | `0`             | Opt-in flag to allow spawning `codex exec` tasks                        |
+| `QUOTACRAFT_CODEX_BIN`  | Auto-detected   | Absolute path to Codex executable or `bin/codex.js`                     |
+| `X_BEARER_TOKEN`        | Unset           | Optional official X API token for public reset signals (may incur fees) |
 
 ## Verification
 
